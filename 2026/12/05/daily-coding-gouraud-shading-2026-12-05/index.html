@@ -1,0 +1,476 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>每日编程实践: Gouraud 着色 (逐顶点插值光照) | Chiuhou 技术博客</title><meta name="author" content="Chiuhou"><meta name="copyright" content="Chiuhou"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="Gouraud 着色 (逐顶点插值光照)日拱一卒，功不唐捐。 这是每日编程实践系列的新一篇，今天的主角是Gouraud 着色（Gouraud Shading）——一个诞生于 1971 年、至今仍活在几乎每一个渲染管线里的”元老级”着色技术。 如果你玩过任何一款 3D 游戏，或者用过任何一个 3D 建模软件，你看到的每一个平滑表面、每一片渐变的高光、每一处柔和的明暗过渡，背后几乎都站着两个名字：He">
+<meta property="og:type" content="article">
+<meta property="og:title" content="每日编程实践: Gouraud 着色 (逐顶点插值光照)">
+<meta property="og:url" content="https://chiuhoukazusa.github.io/2026/12/05/daily-coding-gouraud-shading-2026-12-05/index.html">
+<meta property="og:site_name" content="Chiuhou 技术博客">
+<meta property="og:description" content="Gouraud 着色 (逐顶点插值光照)日拱一卒，功不唐捐。 这是每日编程实践系列的新一篇，今天的主角是Gouraud 着色（Gouraud Shading）——一个诞生于 1971 年、至今仍活在几乎每一个渲染管线里的”元老级”着色技术。 如果你玩过任何一款 3D 游戏，或者用过任何一个 3D 建模软件，你看到的每一个平滑表面、每一片渐变的高光、每一处柔和的明暗过渡，背后几乎都站着两个名字：He">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png">
+<meta property="article:published_time" content="2026-12-04T22:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-04T22:05:53.343Z">
+<meta property="article:author" content="Chiuhou">
+<meta property="article:tag" content="C++">
+<meta property="article:tag" content="光照">
+<meta property="article:tag" content="图形学">
+<meta property="article:tag" content="每日一练">
+<meta property="article:tag" content="着色">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "每日编程实践: Gouraud 着色 (逐顶点插值光照)",
+  "url": "https://chiuhoukazusa.github.io/2026/12/05/daily-coding-gouraud-shading-2026-12-05/",
+  "image": "https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png",
+  "datePublished": "2026-12-04T22:10:00.000Z",
+  "dateModified": "2026-12-04T22:05:53.343Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Chiuhou",
+      "url": "https://chiuhoukazusa.github.io"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/chiuhou-tech-blog/images/favicon.png"><link rel="canonical" href="https://chiuhoukazusa.github.io/2026/12/05/daily-coding-gouraud-shading-2026-12-05/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/chiuhou-tech-blog/css/index.css?v=5.5.4"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.1.0/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/chiuhou-tech-blog/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '每日编程实践: Gouraud 着色 (逐顶点插值光照)',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 8.1.1"></head><body><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/chiuhou-tech-blog/"><span class="site-name">Chiuhou 技术博客</span></a><a class="nav-page-title" href="/chiuhou-tech-blog/"><span class="site-name">每日编程实践: Gouraud 着色 (逐顶点插值光照)</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"></div></nav><div id="post-info"><h1 class="post-title">每日编程实践: Gouraud 着色 (逐顶点插值光照)</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-04T22:10:00.000Z" title="发表于 2026-12-05 06:10:00">2026-12-05</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-04T22:05:53.343Z" title="更新于 2026-12-05 06:05:53">2026-12-05</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/chiuhou-tech-blog/categories/%E7%BC%96%E7%A8%8B%E5%AE%9E%E8%B7%B5/">编程实践</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><h1 id="Gouraud-着色-逐顶点插值光照"><a href="#Gouraud-着色-逐顶点插值光照" class="headerlink" title="Gouraud 着色 (逐顶点插值光照)"></a>Gouraud 着色 (逐顶点插值光照)</h1><p><strong>日拱一卒，功不唐捐。</strong> 这是每日编程实践系列的新一篇，今天的主角是<strong>Gouraud 着色（Gouraud Shading）</strong>——一个诞生于 1971 年、至今仍活在几乎每一个渲染管线里的”元老级”着色技术。</p>
+<p>如果你玩过任何一款 3D 游戏，或者用过任何一个 3D 建模软件，你看到的每一个平滑表面、每一片渐变的高光、每一处柔和的明暗过渡，背后几乎都站着两个名字：<strong>Henri Gouraud</strong> 和 <strong>Bui Tuong Phong</strong>。前者在 1971 年提出了”逐顶点计算颜色、三角形内部插值”的方案（就是你今天看到的 Gouraud 着色），后者在 1975 年提出了”逐像素计算法线、逐像素计算光照”的方案（Phong 着色）。这两个方案至今仍是渲染教学的起点，也是理解”着色频率”这一核心概念的最佳切口。</p>
+<p>今天我不会去谈太多玄乎的理论，而是要从零写一个<strong>软件光栅化器</strong>，在一个低多边形球体上同时实现 <strong>Flat（逐面常量）</strong> 和 <strong>Gouraud（逐顶点插值）</strong> 两种着色，然后用<strong>纯数值手段</strong>（而不是人眼盯着图看）证明 Gouraud 确实比 Flat 更平滑。这一篇的重点，是把这个”看起来人人都会、写起来到处都是坑”的基础算法，讲到你能亲手复现、并且能跟我一样用数据证明它是对的。</p>
+<hr>
+<h2 id="①-背景与动机"><a href="#①-背景与动机" class="headerlink" title="① 背景与动机"></a>① 背景与动机</h2><h3 id="一个球体引发的”马赛克”灾难"><a href="#一个球体引发的”马赛克”灾难" class="headerlink" title="一个球体引发的”马赛克”灾难"></a>一个球体引发的”马赛克”灾难</h3><p>先想象一个场景：你要渲染一个球体。数学上的球体是完美光滑的，但 GPU 只能渲染三角形，所以你不得不把球体用一堆三角形（mesh）离散化。假设你用一个<strong>低多边形</strong>球体——比如经纬线各 8×16 个分段——得到的其实是一个”多面体”，由几百个小三角形拼成。</p>
+<p>现在问题来了：给这个多面体打光，你会得到什么结果？</p>
+<p>如果采用的是一根筋的”每个三角形算一个颜色”的方案（Flat 着色），那么每个三角形的颜色是<strong>恒定</strong>的——整个三角形涂成同一个亮度。相邻的两个三角形因为朝向不同、法线不同，算出来的亮度就会有一个<strong>跳变</strong>。于是你会看到一个惨不忍睹的结果：球体表面出现了明显的<strong>三角面片边界</strong>，像一层”马赛克”糊在球上，毫无光滑感可言。</p>
+<p>这就是 Flat 着色的根本缺陷：<strong>着色频率太低</strong>。颜色在”面”这一级就固定死了，不足以表达光滑表面上连续变化的明暗关系。</p>
+<h3 id="Gouraud-的直觉：把”面级”提升到”顶点级”"><a href="#Gouraud-的直觉：把”面级”提升到”顶点级”" class="headerlink" title="Gouraud 的直觉：把”面级”提升到”顶点级”"></a>Gouraud 的直觉：把”面级”提升到”顶点级”</h3><p>Henri Gouraud 在 1971 年的论文里给出的解法，直觉上非常朴素：</p>
+<ol>
+<li><strong>在三角形每个顶点处计算一次完整光照</strong>（得到一个明确的颜色）；</li>
+<li><strong>三角形内部的颜色，用三个顶点颜色做双线性插值</strong>。</li>
+</ol>
+<p>这样一来，虽然我们还是在”离散”地计算光照，但计算点从”每个面的中心”变成了”每个顶点”，而顶点是相邻三角形共享的——相邻三角形在共享边上的两个端点颜色完全一致，于是<strong>颜色在面与面之间就天然连续了</strong>，跳变消失了。</p>
+<p>用一个类比：Flat 着色就像给每个三角形贴一块纯色贴纸，边界处必然有接缝；Gouraud 着色则像在一张网格上钉了若干根”颜色钉子”，然后用一张柔韧的膜覆盖这些钉子之间——钉子之间的区域颜色平滑过渡，接缝自然消失。</p>
+<h3 id="为什么”顶点插值”居然管用"><a href="#为什么”顶点插值”居然管用" class="headerlink" title="为什么”顶点插值”居然管用"></a>为什么”顶点插值”居然管用</h3><p>你可能会问：顶点之间明明有真实的表面曲率，光照应该逐点变化才对，用线性插值去近似，不是错的吗？</p>
+<p>——确实是”近似”，而且是一种<strong>很好的近似</strong>。关键在于：</p>
+<ul>
+<li>光照公式里的漫反射项 <code>max(0, N·L)</code> 和镜面项 <code>max(0, N·H)^s</code>，在<strong>局部</strong>都是相当光滑（连续可微）的函数；</li>
+<li>分段线性函数是连续函数在离散网格上的<strong>最自然、最便宜</strong>的近似；</li>
+<li>当网格足够密（顶点间距足够小）时，线性插值的误差会随网格加密而<strong>二次收敛</strong>（这跟有限元里的一阶插值收敛性是一个道理）。</li>
+</ul>
+<p>所以 Gouraud 着色本质上是一种**”一阶连续（C^0）”的颜色场近似**——颜色本身连续，但颜色的一阶导数（梯度）在三角形边界处仍然是不连续的。这一点后面会反复出现，是我们量化”Gouraraud vs Flat”差异的关键抓手。</p>
+<h3 id="工业界的真实使用场景"><a href="#工业界的真实使用场景" class="headerlink" title="工业界的真实使用场景"></a>工业界的真实使用场景</h3><p>Gouraraud 着色绝不是”教学玩具”，它在真实工业里有非常具体的用武之地：</p>
+<ol>
+<li><p><strong>移动端 &#x2F; 嵌入式设备的默认着色</strong>。早期的 OpenGL ES 1.x、以及大量低端设备，内置的固定管线照明就是 Gouraud 模型。因为它只需要在<strong>顶点着色器</strong>里算光照（顶点数量远少于像素数量），像素着色器只做一次插值，计算量极小。</p>
+</li>
+<li><p><strong>顶点密集网格上的廉价替代</strong>。当模型顶点密度很高（例如扫描得到的高面数网格），Gouraraud 和 Phong 的视觉差异已经微乎其微，此时为了性能，很多引擎仍会选择 Gouraud。</p>
+</li>
+<li><p><strong>作为”着色频率”教学的基准</strong>。几乎所有图形学课程都用 Flat → Gouraud → Phong 的递进关系，来讲解”在哪里算光照”这一核心权衡：算得越频繁（面 → 顶点 → 像素）质量越高、成本越大。</p>
+</li>
+</ol>
+<h3 id="三种着色的定性对比"><a href="#三种着色的定性对比" class="headerlink" title="三种着色的定性对比"></a>三种着色的定性对比</h3><table>
+<thead>
+<tr>
+<th>着色方式</th>
+<th>光照计算位置</th>
+<th>颜色连续性</th>
+<th>镜面高光质量</th>
+<th>成本</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Flat（逐面）</td>
+<td>每个面片 1 次</td>
+<td>不连续（面边界跳变）</td>
+<td>差（每个面一个高光值）</td>
+<td>最低</td>
+</tr>
+<tr>
+<td>Gouraud（逐顶点）</td>
+<td>每个顶点 1 次</td>
+<td>连续（C^0）</td>
+<td>中（高光可能被顶点漏掉）</td>
+<td>低</td>
+</tr>
+<tr>
+<td>Phong（逐像素）</td>
+<td>每个像素 1 次</td>
+<td>连续且光滑</td>
+<td>好（高光细节完整）</td>
+<td>最高</td>
+</tr>
+</tbody></table>
+<blockquote>
+<p>需要强调一个 Gouraud 的著名短板：<strong>镜面高光会被”漏掉”</strong>。如果高光的峰值恰好落在三角形内部、而三个顶点都不在高光区，那么 Gouraud 插值出来三角形内部会完全没有高光（因为三个顶点颜色都在高光之外），造成高光”闪烁”或”消失”。这是它和 Phong 最本质的视觉差异，后面我会用代码和数值验证来讲清楚。</p>
+</blockquote>
+<hr>
+<h2 id="②-核心原理"><a href="#②-核心原理" class="headerlink" title="② 核心原理"></a>② 核心原理</h2><h3 id="2-1-Blinn-Phong-光照模型（我们实际用的）"><a href="#2-1-Blinn-Phong-光照模型（我们实际用的）" class="headerlink" title="2.1 Blinn-Phong 光照模型（我们实际用的）"></a>2.1 Blinn-Phong 光照模型（我们实际用的）</h3><p>在讲插值之前，先得把”顶点处算的颜色”算清楚。我这次用的是 <strong>Blinn-Phong</strong>（而非原始的 Phong），因为它对镜面项的计算更稳定、成本更低。</p>
+<p>Blinn-Phong 把到达相机的一束光的颜色 <code>C</code> 分解成三项之和：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">C = ambient + diffuse + specular</span><br></pre></td></tr></table></figure>
+
+<h4 id="环境光项-ambient"><a href="#环境光项-ambient" class="headerlink" title="环境光项 ambient"></a>环境光项 ambient</h4><p>环境光是一个”兜底”项，模拟光在场景里多次反弹后形成的全局光照。它非常粗糙——假设任何表面、任何朝向都接收到一份恒定的环境光：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">ambient = k_a · materialColor</span><br></pre></td></tr></table></figure>
+
+<p>其中 <code>k_a</code> 是环境光强度系数。没有它，背光面会完全死黑。我在实现里用了 <code>ambient = 0.22</code>，夹一点环境光让球体的暗部不至于纯黑。</p>
+<h4 id="漫反射项-diffuse（Lambert-余弦定律）"><a href="#漫反射项-diffuse（Lambert-余弦定律）" class="headerlink" title="漫反射项 diffuse（Lambert 余弦定律）"></a>漫反射项 diffuse（Lambert 余弦定律）</h4><p>漫反射描述粗糙表面把入射光向各个方向均匀散射的现象，其强度只取决于<strong>表面法线与入射光方向的夹角</strong>：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">diffuse = k_d · materialColor · max(0, N · L)</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>N</code> 是表面单位法线；</li>
+<li><code>L</code> 是<strong>指向光源</strong>的单位向量；</li>
+<li><code>N · L</code> 是两个单位向量夹角的余弦。余弦越大（光线越”正对”表面），漫反射越强；光线从背面照射（夹角 &gt; 90°）时余弦为负，被 <code>max(0, ·)</code> 截断为 0（背面不该被正面光照亮）。</li>
+</ul>
+<p><strong>直觉</strong>：想象一束手电筒照在一张纸上。正着照（光线垂直于纸面）时，光斑最亮；斜着照时，同样大小的一束光被摊开到更大的面积上，单位面积的能量下降，看起来就更暗。<code>N·L</code> 的余弦就是这么个”摊开系数”。</p>
+<h4 id="镜面项-specular（Blinn-Phong-半程向量）"><a href="#镜面项-specular（Blinn-Phong-半程向量）" class="headerlink" title="镜面项 specular（Blinn-Phong 半程向量）"></a>镜面项 specular（Blinn-Phong 半程向量）</h4><p>镜面高光描述光滑表面”像镜子一样”反射光线的集中效果。原始 Phong 用反射向量 <code>R</code> 与视线 <code>V</code> 的夹角，Blinn 则用了一个更巧妙的量——<strong>半程向量（half-vector）</strong> <code>H</code>：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">H = normalize(L + V)</span><br><span class="line">specular = k_s · materialColor · max(0, N · H)^shininess</span><br></pre></td></tr></table></figure>
+
+<p><strong>直觉</strong>：<code>H</code> 是”光照方向与视线方向的角平分线方向”。什么时候高光最强？——当表面法线 <code>N</code> 恰好指向半程向量 <code>H</code> 时，即表面把光线精确地”反射进”了你的眼睛。<code>N · H</code> 越大，说明表面朝向越接近”完美镜面反射”的方向，高光越亮。<code>shininess</code>（我取了 48）是一个”集中度”指数，越大高光斑越小越锐利。</p>
+<p>为什么 Blinn 比 Phong 好？因为 <code>N · H</code> 的计算量比反射向量 <code>R</code> 小（省一次反射计算），而且当光线在表面后方时 <code>N · H</code> 不会出现 Phong 里 <code>V · R</code> 可能为负的数值奇点，更稳定。这就是今天几乎所有引擎默认用 Blinn-Phong 的原因。</p>
+<h3 id="2-2-着色频率：核心权衡"><a href="#2-2-着色频率：核心权衡" class="headerlink" title="2.2 着色频率：核心权衡"></a>2.2 着色频率：核心权衡</h3><p>理解了光照公式，就该回答最核心的问题了：<strong>这个公式到底在哪里算？</strong></p>
+<p>答案有三种，对应三种着色频率：</p>
+<ol>
+<li><p><strong>Flat（逐面&#x2F;逐多边形）</strong>：每个三角形算一次光照。取三角形中心 <code>centroid</code> 和面法线（三个顶点叉积得到），算一个颜色，整面涂满。面内部无变化，面边界跳变。</p>
+</li>
+<li><p><strong>Gouraud（逐顶点）</strong>：每个顶点算一次光照（用该顶点的法线），得到三个顶点颜色，然后三角形内部用重心坐标插值这三个颜色。</p>
+</li>
+<li><p><strong>Phong（逐像素）</strong>：三角形内部每个像素都重新插值出”该像素的法线”，再逐像素算光照公式。颜色最平滑，高光最准确，但成本最高。</p>
+</li>
+</ol>
+<p>我们这篇实现 Flat 和 Gouraud，把 Phong 留作延伸。</p>
+<h3 id="2-3-重心坐标插值：Gouraud-的数学核心"><a href="#2-3-重心坐标插值：Gouraud-的数学核心" class="headerlink" title="2.3 重心坐标插值：Gouraud 的数学核心"></a>2.3 重心坐标插值：Gouraud 的数学核心</h3><p>Gouraud 插值要用到<strong>重心坐标（barycentric coordinates）</strong>。给定三角形三个顶点 <code>v0, v1, v2</code> 和一个内部点 <code>p</code>，重心坐标 <code>(w0, w1, w2)</code> 满足：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">p = w0·v0 + w1·v1 + w2·v2</span><br><span class="line">w0 + w1 + w2 = 1</span><br><span class="line">0 ≤ w0, w1, w2 ≤ 1   （点在三角形内部时）</span><br></pre></td></tr></table></figure>
+
+<p>三个权重恰好衡量了 <code>p</code> 离三个顶点”有多近”：<code>w0 = 1</code> 时 <code>p</code> 就在 <code>v0</code> 上，<code>w0 = 0</code> 时 <code>p</code> 落在 <code>v0</code> 的对边上。</p>
+<p><strong>直观理解</strong>：重心坐标其实是”面积比”。<code>w0</code> 等于 <code>(p, v1, v2)</code> 这个子三角形的面积除以整个三角形面积；<code>w1</code>、<code>w2</code> 同理。面积大的子三角形对应更大的权重，因为 <code>p</code> 离那个顶点更”近”。</p>
+<p>有了重心坐标，Gouraud 插值就是一行：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">color(p) = w0·color(v0) + w1·color(v1) + w2·color(v2)</span><br></pre></td></tr></table></figure>
+
+<p>这就是<strong>双线性插值</strong>（在三角形上的二维线性插值，也叫 barycentric 插值）。它保证：</p>
+<ul>
+<li>在顶点处恰好还原顶点颜色（<code>w</code> 退化为 <code>(1,0,0)</code> 等）；</li>
+<li>在边上，颜色只由该边两个端点决定（第三个权重为 0），与相邻三角形共享边的结果<strong>完全一致</strong> → 颜色跨面连续。</li>
+</ul>
+<h3 id="2-4-为什么-Flat-会跳变、Gouraud-不会"><a href="#2-4-为什么-Flat-会跳变、Gouraud-不会" class="headerlink" title="2.4 为什么 Flat 会跳变、Gouraud 不会"></a>2.4 为什么 Flat 会跳变、Gouraud 不会</h3><p>现在可以精确解释两种着色的差异来源了。</p>
+<ul>
+<li><p><strong>Flat</strong>：面法线 &#x3D; 三角形三顶点叉积归一化。这个法线只跟这个三角形的朝向有关，跟相邻三角形无关。相邻两个三角形哪怕共享一条边、两个顶点，它们的<strong>面法线是独立算出来的、不同方向</strong>，所以 <code>N·L</code>、<code>N·H</code> 都不同，算出的颜色不同，且在边界处<strong>不连续</strong> → 视觉上出现接缝。</p>
+</li>
+<li><p><strong>Gouraud</strong>：顶点法线 &#x3D; 每个顶点的”几何法线”（对球体而言就是归一化的顶点位置，因为球面法线天然指向径向）。相邻三角形共享同一个顶点、用同一个顶点法线、算出同一个顶点颜色，然后共享边两端的颜色一致，插值结果在边上连续 → 无接缝。</p>
+</li>
+</ul>
+<p><strong>关键洞察</strong>：Gouraud 之所以平滑，本质是因为它把”光照计算点”从<strong>面中心</strong>移到了<strong>顶点</strong>，而顶点是网格的<strong>共享节点</strong>，天然保证了跨面的一致性。法线在这个方案里是”顶点属性”，而不是”面属性”。</p>
+<h3 id="2-5-Gouraud-的数学局限（为什么高光会被漏掉）"><a href="#2-5-Gouraud-的数学局限（为什么高光会被漏掉）" class="headerlink" title="2.5 Gouraud 的数学局限（为什么高光会被漏掉）"></a>2.5 Gouraud 的数学局限（为什么高光会被漏掉）</h3><p>前面 2.1 提到镜面项 <code>(N·H)^48</code> 是一个非常”尖”的函数——只有在 <code>N</code> 几乎正对 <code>H</code> 时才显著非零。这意味着镜面高光在空间上是一个<strong>很小的亮斑</strong>。</p>
+<p>在 Gouraud 里，我们只在<strong>顶点</strong>上算 <code>specular</code>，然后在三角形内部<strong>线性插值</strong>这个已经”尖”过后的值。问题就出在这里：</p>
+<ul>
+<li>如果高光斑比一个三角形还小，而且恰好落在三角形<strong>内部</strong>（三个顶点都在高光斑之外），那么三个顶点的 <code>specular</code> 都≈0，插值出来三角形内部也≈0 —— <strong>高光凭空消失了</strong>。</li>
+<li>如果高光斑扫过一个顶点，那个顶点瞬间亮起来，导致整个三角形的高光<strong>突变的闪烁</strong>（temporal aliasing）。</li>
+</ul>
+<p>这就是 Gouraud 最著名的缺陷。Flat 更惨（整面一个高光值），Phong 则因为逐像素算，能把任意小的高光斑渲染出来。后文的效果验证里，我会用数据把”Gouraud 高光被顶点漏掉”这个现象量化出来。</p>
+<hr>
+<h2 id="③-实现架构"><a href="#③-实现架构" class="headerlink" title="③ 实现架构"></a>③ 实现架构</h2><h3 id="3-1-整体数据流"><a href="#3-1-整体数据流" class="headerlink" title="3.1 整体数据流"></a>3.1 整体数据流</h3><p>我这个软件光栅化器的完整数据流是一根很短的管线：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br></pre></td><td class="code"><pre><span class="line">生成球体网格(makeSphere)</span><br><span class="line">      ↓</span><br><span class="line">  顶点 + 法线 + 三角面索引</span><br><span class="line">      ↓</span><br><span class="line">对每个三角形光栅化(raster&lt;GOURAUD&gt;)</span><br><span class="line">      ↓  投影到屏幕 + 重心坐标</span><br><span class="line">  对每个像素:</span><br><span class="line">      ↓  深度测试(z-buffer)</span><br><span class="line">  Flat: 填 faceColor</span><br><span class="line">  Gouraud: 插值 3 个顶点颜色</span><br><span class="line">      ↓</span><br><span class="line">写入 RGB 帧缓冲</span><br><span class="line">      ↓</span><br><span class="line">savePPM 输出 P6 格式</span><br></pre></td></tr></table></figure>
+
+<p>关键设计是：<strong><code>raster</code> 是一个模板函数</strong>，用 <code>template &lt;bool GOURAUD&gt;</code> 在编译期区分 Flat 和 Gouraud，这样同一个光栅化循环可以复用，只在”像素颜色怎么取”这一点上分叉。这是用 C++ 模板避免代码重复的典型做法。</p>
+<h3 id="3-2-数据结构设计"><a href="#3-2-数据结构设计" class="headerlink" title="3.2 数据结构设计"></a>3.2 数据结构设计</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">struct</span> <span class="title class_">Vec3</span> &#123; <span class="type">double</span> x, y, z; &#125;;</span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">Color</span> &#123; <span class="type">double</span> r, g, b; &#125;;</span><br><span class="line"></span><br><span class="line"><span class="keyword">struct</span> <span class="title class_">Mesh</span> &#123;</span><br><span class="line">    std::vector&lt;Vec3&gt; vertices;   <span class="comment">// 顶点位置</span></span><br><span class="line">    std::vector&lt;Vec3&gt; normals;    <span class="comment">// 顶点法线（球面 = 归一化位置）</span></span><br><span class="line">    std::vector&lt;std::array&lt;<span class="type">int</span>,3&gt;&gt; faces; <span class="comment">// 三个顶点索引</span></span><br><span class="line">&#125;;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>vertices</code> 存世界坐标（球半径 1.0，球心原点）。</li>
+<li><code>normals</code> 与顶点一一对应。对球体，法线就是归一化的位置向量（因为球面点 <code>p</code> 的法线方向就是 <code>p/|p|</code>）。</li>
+<li><code>faces</code> 存三个<strong>索引</strong>（而非三个顶点副本），这是网格的通用表示，既省内存又便于共享顶点——而”共享顶点”正是 Gouraud 平滑的关键，索引表示天然保留了这种共享关系。</li>
+</ul>
+<h3 id="3-3-球体网格生成（经纬线细分）"><a href="#3-3-球体网格生成（经纬线细分）" class="headerlink" title="3.3 球体网格生成（经纬线细分）"></a>3.3 球体网格生成（经纬线细分）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br></pre></td><td class="code"><pre><span class="line"><span class="function">Mesh <span class="title">makeSphere</span><span class="params">(<span class="type">int</span> stacks, <span class="type">int</span> slices, <span class="type">double</span> radius)</span> </span>&#123;</span><br><span class="line">    Mesh m;</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">0</span>; i &lt;= stacks; i++) &#123;</span><br><span class="line">        <span class="type">double</span> phi = M_PI * i / stacks;          <span class="comment">// 0..pi（极角）</span></span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">0</span>; j &lt; slices; j++) &#123;</span><br><span class="line">            <span class="type">double</span> theta = <span class="number">2</span>*M_PI * j / slices;  <span class="comment">// 0..2pi（方位角）</span></span><br><span class="line">            Vec3 p;</span><br><span class="line">            p.x = radius * <span class="built_in">sin</span>(phi) * <span class="built_in">cos</span>(theta);</span><br><span class="line">            p.y = radius * <span class="built_in">sin</span>(phi) * <span class="built_in">sin</span>(theta);</span><br><span class="line">            p.z = radius * <span class="built_in">cos</span>(phi);</span><br><span class="line">            m.vertices.<span class="built_in">push_back</span>(p);</span><br><span class="line">            m.normals.<span class="built_in">push_back</span>(<span class="built_in">norm</span>(p)); <span class="comment">// 球面法线 = 归一化位置</span></span><br><span class="line">        &#125;</span><br><span class="line">    &#125;</span><br><span class="line">    <span class="comment">// 面片：每个四边形切成两个三角形</span></span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">0</span>; i &lt; stacks; i++)</span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">0</span>; j &lt; slices; j++) &#123;</span><br><span class="line">            <span class="type">int</span> j1 = (j + <span class="number">1</span>) % slices;</span><br><span class="line">            <span class="type">int</span> a = i * slices + j;</span><br><span class="line">            <span class="type">int</span> b = i * slices + j1;</span><br><span class="line">            <span class="type">int</span> c = (i<span class="number">+1</span>) * slices + j;</span><br><span class="line">            <span class="type">int</span> d = (i<span class="number">+1</span>) * slices + j1;</span><br><span class="line">            m.faces.<span class="built_in">push_back</span>(&#123;a, c, b&#125;);</span><br><span class="line">            m.faces.<span class="built_in">push_back</span>(&#123;b, c, d&#125;);</span><br><span class="line">        &#125;</span><br><span class="line">    <span class="keyword">return</span> m;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>为什么用经纬线（UV sphere）而不是 icosphere？</strong> 因为 UV sphere 结构简单、直观，顶点法线就是归一化位置，不需要额外算平均法线，最适合教学演示。我特意用了低分段（<code>makeSphere(8, 16, 1.0)</code>）——<strong>故意降低顶点密度</strong>，让 Flat 和 Gouraud 的视觉差异被放大到肉眼可见。顶点越密，两者越接近，反而不利于观察和量化。</p>
+<p>一个容易忽略的细节：<code>j1 = (j + 1) % slices</code> 让经度<strong>首尾相接</strong>（第 0 列和第 slices-1 列共享），否则球体会裂开一道缝。</p>
+<h3 id="3-4-投影与坐标系统"><a href="#3-4-投影与坐标系统" class="headerlink" title="3.4 投影与坐标系统"></a>3.4 投影与坐标系统</h3><p>我用了一个最简单的透视投影：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="keyword">inline</span> <span class="type">void</span> <span class="title">project</span><span class="params">(Vec3 p, <span class="type">double</span> &amp;sx, <span class="type">double</span> &amp;sy, <span class="type">double</span> &amp;sz)</span> </span>&#123;</span><br><span class="line">    <span class="type">double</span> f = <span class="number">3.0</span>;</span><br><span class="line">    <span class="type">double</span> z = p.z + <span class="number">5.0</span>;      <span class="comment">// 向前平移到相机前方</span></span><br><span class="line">    sx = W/<span class="number">2.0</span> + (p.x / z) * f * (W/<span class="number">2.0</span>);</span><br><span class="line">    sy = H/<span class="number">2.0</span> - (p.y / z) * f * (H/<span class="number">2.0</span>);</span><br><span class="line">    sz = z;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><code>p.z + 5.0</code> 把球体推到相机前方（球半径 1，所以 z 范围约 [-1,1]，加 5 后 z∈[4,6]，保证在视锥内）。</li>
+<li><code>p.x / z * f</code> 是标准透视除法：远处的 x 被更大的 z 缩放，产生近大远小。</li>
+<li><code>sz = z</code> 用作深度值，供 z-buffer 用。注意这里直接用 <code>z</code>（不是负 z）做深度，所以<strong>越小的 z &#x3D; 越近</strong>，z-buffer 初始化为 <code>+∞</code>，比较用 <code>&gt;=</code> 决定是否被遮挡。</li>
+</ul>
+<p>（因为球体是凸的，其实这里<strong>不会出现遮挡</strong>，z-buffer 严格说是”冗余但无害”的工程化写法，养成好习惯。真正需要 z-buffer 的是凹物体或多物体重叠。）</p>
+<h3 id="3-5-逐顶点光照计算（Gouraud-的起点）"><a href="#3-5-逐顶点光照计算（Gouraud-的起点）" class="headerlink" title="3.5 逐顶点光照计算（Gouraud 的起点）"></a>3.5 逐顶点光照计算（Gouraud 的起点）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="function">Color <span class="title">shadePoint</span><span class="params">(Vec3 <span class="comment">/*pos*/</span>, Vec3 normal)</span> </span>&#123;</span><br><span class="line">    normal = <span class="built_in">norm</span>(normal);</span><br><span class="line">    <span class="type">double</span> ndl  = std::<span class="built_in">max</span>(<span class="number">0.0</span>, <span class="built_in">dot</span>(normal, lightDir));</span><br><span class="line">    Vec3  half  = <span class="built_in">norm</span>(lightDir + viewDir);</span><br><span class="line">    <span class="type">double</span> spec = std::<span class="built_in">pow</span>(std::<span class="built_in">max</span>(<span class="number">0.0</span>, <span class="built_in">dot</span>(normal, half)), shininess);</span><br><span class="line">    Color c;</span><br><span class="line">    c.r = ambient*matDiffuse.r + matDiffuse.r*ndl + matSpecular.r*spec;</span><br><span class="line">    c.g = ambient*matDiffuse.g + matDiffuse.g*ndl + matSpecular.g*spec;</span><br><span class="line">    c.b = ambient*matDiffuse.b + matDiffuse.b*ndl + matSpecular.b*spec;</span><br><span class="line">    <span class="keyword">return</span> c;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这就是 2.1 节的公式直译。注意 <code>pos</code> 参数我标了 <code>/*pos*/</code> 故意不用——因为我们的材质是纯漫反射+镜面，没有用到顶点位置（不像 Blinn 里有些变体会用 <code>pos</code> 算视线方向）。保留这个参数是为了可扩展性（比如以后加衰减 <code>falloff</code> 就需要 <code>pos</code> 到光源的距离）。</p>
+<h3 id="3-6-光栅化核心：重心坐标-插值"><a href="#3-6-光栅化核心：重心坐标-插值" class="headerlink" title="3.6 光栅化核心：重心坐标 + 插值"></a>3.6 光栅化核心：重心坐标 + 插值</h3><p>这是整个程序的心脏，也是”面级 vs 顶点级”分叉的地方：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br><span class="line">23</span><br><span class="line">24</span><br><span class="line">25</span><br><span class="line">26</span><br><span class="line">27</span><br><span class="line">28</span><br><span class="line">29</span><br><span class="line">30</span><br><span class="line">31</span><br><span class="line">32</span><br><span class="line">33</span><br><span class="line">34</span><br><span class="line">35</span><br><span class="line">36</span><br><span class="line">37</span><br><span class="line">38</span><br><span class="line">39</span><br><span class="line">40</span><br><span class="line">41</span><br><span class="line">42</span><br><span class="line">43</span><br><span class="line">44</span><br><span class="line">45</span><br><span class="line">46</span><br><span class="line">47</span><br><span class="line">48</span><br><span class="line">49</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">template</span> &lt;<span class="type">bool</span> GOURAUD&gt;</span><br><span class="line"><span class="function"><span class="type">void</span> <span class="title">raster</span><span class="params">(<span class="type">const</span> Mesh &amp;m, <span class="type">const</span> std::array&lt;<span class="type">int</span>,<span class="number">3</span>&gt; &amp;f)</span> </span>&#123;</span><br><span class="line">    <span class="comment">// 1. 三个顶点投影到屏幕</span></span><br><span class="line">    Vec3 v0=m.vertices[f[<span class="number">0</span>]], v1=m.vertices[f[<span class="number">1</span>]], v2=m.vertices[f[<span class="number">2</span>]];</span><br><span class="line">    <span class="type">double</span> sx0,sy0,sz0, sx1,sy1,sz1, sx2,sy2,sz2;</span><br><span class="line">    <span class="built_in">project</span>(v0,sx0,sy0,sz0); <span class="built_in">project</span>(v1,sx1,sy1,sz1); <span class="built_in">project</span>(v2,sx2,sy2,sz2);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 2. 面法线（Flat 用），并翻转保证朝外</span></span><br><span class="line">    Vec3 faceN = <span class="built_in">norm</span>(<span class="built_in">cross</span>(v1-v0, v2-v0));</span><br><span class="line">    Vec3 centroid = (v0+v1+v2) * (<span class="number">1.0</span>/<span class="number">3.0</span>);</span><br><span class="line">    <span class="keyword">if</span> (<span class="built_in">dot</span>(faceN, centroid) &lt; <span class="number">0</span>) faceN = faceN * <span class="number">-1.0</span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 3. 预计算颜色</span></span><br><span class="line">    Color c0 = <span class="built_in">shadePoint</span>(v0, m.normals[f[<span class="number">0</span>]]);</span><br><span class="line">    Color c1 = <span class="built_in">shadePoint</span>(v1, m.normals[f[<span class="number">1</span>]]);</span><br><span class="line">    Color c2 = <span class="built_in">shadePoint</span>(v2, m.normals[f[<span class="number">2</span>]]);</span><br><span class="line">    Color flat = <span class="built_in">shadePoint</span>(centroid, faceN);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 4. 包围盒</span></span><br><span class="line">    <span class="type">int</span> minx = std::<span class="built_in">max</span>(<span class="number">0</span>, (<span class="type">int</span>)<span class="built_in">floor</span>(<span class="built_in">min</span>(&#123;sx0,sx1,sx2&#125;)));</span><br><span class="line">    <span class="type">int</span> maxx = std::<span class="built_in">min</span>(W<span class="number">-1</span>, (<span class="type">int</span>)<span class="built_in">ceil</span>(<span class="built_in">max</span>(&#123;sx0,sx1,sx2&#125;)));</span><br><span class="line">    <span class="type">int</span> miny = std::<span class="built_in">max</span>(<span class="number">0</span>, (<span class="type">int</span>)<span class="built_in">floor</span>(<span class="built_in">min</span>(&#123;sy0,sy1,sy2&#125;)));</span><br><span class="line">    <span class="type">int</span> maxy = std::<span class="built_in">min</span>(H<span class="number">-1</span>, (<span class="type">int</span>)<span class="built_in">ceil</span>(<span class="built_in">max</span>(&#123;sy0,sy1,sy2&#125;)));</span><br><span class="line"></span><br><span class="line">    <span class="type">double</span> area = (sx1-sx0)*(sy2-sy0) - (sx2-sx0)*(sy1-sy0);</span><br><span class="line">    <span class="keyword">if</span> (<span class="built_in">fabs</span>(area) &lt; <span class="number">1e-9</span>) <span class="keyword">return</span>;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// 5. 逐像素：重心坐标 + 深度测试 + 填颜色</span></span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> y=miny; y&lt;=maxy; y++)</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> x=minx; x&lt;=maxx; x++) &#123;</span><br><span class="line">        <span class="type">double</span> px=x<span class="number">+0.5</span>, py=y<span class="number">+0.5</span>;</span><br><span class="line">        <span class="type">double</span> w0=((sx1-px)*(sy2-py)-(sx2-px)*(sy1-py))/area;</span><br><span class="line">        <span class="type">double</span> w1=((sx2-px)*(sy0-py)-(sx0-px)*(sy2-py))/area;</span><br><span class="line">        <span class="type">double</span> w2=<span class="number">1.0</span>-w0-w1;</span><br><span class="line">        <span class="keyword">if</span> (w0&lt;<span class="number">-1e-6</span> || w1&lt;<span class="number">-1e-6</span> || w2&lt;<span class="number">-1e-6</span>) <span class="keyword">continue</span>;</span><br><span class="line">        <span class="type">double</span> z = w0*sz0+w1*sz1+w2*sz2;</span><br><span class="line">        <span class="keyword">if</span> (z &gt;= zbuf[y*W+x]) <span class="keyword">continue</span>;</span><br><span class="line">        zbuf[y*W+x] = z;</span><br><span class="line">        Color c;</span><br><span class="line">        <span class="keyword">if</span> (GOURAUD) &#123;</span><br><span class="line">            c.r=w0*c<span class="number">0.</span>r+w1*c<span class="number">1.</span>r+w2*c<span class="number">2.</span>r;</span><br><span class="line">            c.g=w0*c<span class="number">0.</span>g+w1*c<span class="number">1.</span>g+w2*c<span class="number">2.</span>g;</span><br><span class="line">            c.b=w0*c<span class="number">0.</span>b+w1*c<span class="number">1.</span>b+w2*c<span class="number">2.</span>b;</span><br><span class="line">        &#125; <span class="keyword">else</span> &#123;</span><br><span class="line">            c = flat;</span><br><span class="line">        &#125;</span><br><span class="line">        rbuf[y*W+x]=c.r; gbuf[y*W+x]=c.g; bbuf[y*W+x]=c.b;</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>几个关键点和易错点（详细展开见「踩坑实录」）：</p>
+<ul>
+<li><p><strong>重心坐标的”三角形面积 sign”</strong>：<code>area</code> 是叉积的带符号量，可能为正也可能为负（取决于顶点是顺时针还是逆时针）。计算 <code>w0/w1</code> 时分子分母同号，所以符号会自动抵消，<code>w2 = 1-w0-w1</code> 也一致。这一步<strong>必须用同一个 <code>area</code></strong>，否则插值会彻底乱掉。</p>
+</li>
+<li><p><strong>像素中心采样</strong>：<code>px = x + 0.5</code> 是关键——采样点在像素<strong>中心</strong>而非整数角点，避免边界像素的走样。</p>
+</li>
+<li><p><strong>深度用插值后的 z</strong>，且仅在 <code>z &lt; zbuf</code> 时写入，实现 z-buffer。</p>
+</li>
+</ul>
+<hr>
+<h2 id="④-关键代码解析"><a href="#④-关键代码解析" class="headerlink" title="④ 关键代码解析"></a>④ 关键代码解析</h2><p>（上一章已经贴了大部分核心代码，这里重点剖析几个”为什么这么写”的决策，以及最容易写错的地方。）</p>
+<h3 id="4-1-为什么用-template-而不是运行时分支"><a href="#4-1-为什么用-template-而不是运行时分支" class="headerlink" title="4.1 为什么用 template &lt;bool GOURAUD&gt; 而不是运行时分支"></a>4.1 为什么用 <code>template &lt;bool GOURAUD&gt;</code> 而不是运行时分支</h3><p>一个很自然的替代方案是：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">void</span> <span class="title">raster</span><span class="params">(<span class="type">bool</span> gouraud)</span> </span>&#123;</span><br><span class="line">    ...</span><br><span class="line">    <span class="keyword">if</span> (gouraud) &#123; <span class="comment">/* 插值 */</span> &#125; <span class="keyword">else</span> &#123; <span class="comment">/* flat */</span> &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这个方案能跑，但有一个隐藏代价：<code>if (gouraud)</code> 在<strong>最内层循环里、每个像素</strong>都被判断一次。对于 800×600 &#x3D; 48 万像素、每个像素都判断一次，是纯浪费。用模板参数 <code>GOURAUD</code>，编译器会在编译期展开成<strong>两个独立函数</strong>（<code>raster&lt;false&gt;</code> 和 <code>raster&lt;true&gt;</code>），各自内部的 <code>if (GOURAUD)</code> 被优化成常量、彻底消除，零运行时开销。</p>
+<p>这是 C++ 里”用编译期多态替代运行时分支”的经典技巧。它换来的是<strong>零抽象成本</strong>——代码看起来只有一份，运行时却是两份各自最优的机器码。</p>
+<h3 id="4-2-面法线为什么需要”翻转朝外”"><a href="#4-2-面法线为什么需要”翻转朝外”" class="headerlink" title="4.2 面法线为什么需要”翻转朝外”"></a>4.2 面法线为什么需要”翻转朝外”</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">Vec3 faceN = <span class="built_in">norm</span>(<span class="built_in">cross</span>(v1-v0, v2-v0));</span><br><span class="line">Vec3 centroid = (v0+v1+v2) * (<span class="number">1.0</span>/<span class="number">3.0</span>);</span><br><span class="line"><span class="keyword">if</span> (<span class="built_in">dot</span>(faceN, centroid) &lt; <span class="number">0</span>) faceN = faceN * <span class="number">-1.0</span>;</span><br></pre></td></tr></table></figure>
+
+<p>叉积 <code>cross(v1-v0, v2-v0)</code> 的法线方向取决于三角形顶点的<strong>缠绕顺序（winding order）</strong>：顺时针和逆时针会得到刚好相反的法线。我在 <code>makeSphere</code> 里构造的两个三角形 <code>{a,c,b}</code> 和 <code>{b,c,d}</code> 的缠绕顺序，不能保证所有面的法线都朝外。</p>
+<p>由于这是一个<strong>球心在原点的球体</strong>，一个极巧妙的判据：<strong>朝外的法线应该和”从球心指向面中心的向量”同向</strong>。球心是原点，所以”从球心到面中心”就是 <code>centroid</code> 本身。因此 <code>dot(faceN, centroid) &lt; 0</code> 说明法线朝内，翻转即可。</p>
+<blockquote>
+<p>这个 trick 只对”包围一个中心点的凸体”成立。通用网格（比如凹模型）不能用”看 centroid 朝哪”来判朝外，需要依赖模型的缠绕约定（通常是 CCW &#x3D; 朝外）。这里算是摆了球体对称性一道免费的棋。</p>
+</blockquote>
+<h3 id="4-3-重心坐标的”面积比”直觉与代码公式"><a href="#4-3-重心坐标的”面积比”直觉与代码公式" class="headerlink" title="4.3 重心坐标的”面积比”直觉与代码公式"></a>4.3 重心坐标的”面积比”直觉与代码公式</h3><p>代码里的重心坐标计算：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="type">double</span> w0 = ((sx1-px)*(sy2-py) - (sx2-px)*(sy1-py)) / area;</span><br><span class="line"><span class="type">double</span> w1 = ((sx2-px)*(sy0-py) - (sx0-px)*(sy2-py)) / area;</span><br><span class="line"><span class="type">double</span> w2 = <span class="number">1.0</span> - w0 - w1;</span><br></pre></td></tr></table></figure>
+
+<p>为什么要写成叉积形式？因为三角形面积可以用 2D 叉积表示：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">2·Area(a,b,c) = (b.x - a.x)·(c.y - a.y) - (c.x - a.x)·(b.y - a.y)</span><br></pre></td></tr></table></figure>
+
+<p><code>w0</code> 分子正是子三角形 <code>(p, v1, v2)</code> 面积的 2 倍（注意是把 <code>p</code> 当作基准点），除以整个三角形的 2 倍面积 <code>area</code>，就得到面积比 → 即重心坐标 <code>w0</code>。<code>w2</code> 用 <code>1 - w0 - w1</code> 补齐，既省一次叉积，又保证了 <code>w0+w1+w2=1</code> 的<strong>精确性</strong>（浮点误差不会让三者之和偏离 1）。</p>
+<p><strong>为什么 <code>w2</code> 不也用面积公式算？</strong> 一方面省计算，另一方面用减法保证三者严格归一。如果三个都独立算，浮点误差会让 <code>w0+w1+w2</code> 轻微偏离 1，插值出的颜色会有极小的系统性偏差。用 <code>1-w0-w1</code> 是标准做法。</p>
+<h3 id="4-4-像素内部-外部判定：为什么要允许-1e-6-的容差"><a href="#4-4-像素内部-外部判定：为什么要允许-1e-6-的容差" class="headerlink" title="4.4 像素内部 &#x2F; 外部判定：为什么要允许 -1e-6 的容差"></a>4.4 像素内部 &#x2F; 外部判定：为什么要允许 <code>-1e-6</code> 的容差</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="keyword">if</span> (w0 &lt; <span class="number">-1e-6</span> || w1 &lt; <span class="number">-1e-6</span> || w2 &lt; <span class="number">-1e-6</span>) <span class="keyword">continue</span>;</span><br></pre></td></tr></table></figure>
+
+<p>严格说，三角形内部要求 <code>w0,w1,w2 ≥ 0</code>。但浮点插值难免让边界像素算出 <code>-1e-9</code> 这种”本应为 0 却被算成负一点点”的值。如果严格用 <code>w &lt; 0</code>，这些边界像素会被<strong>误剔除</strong>，在三角形边缘留下”锯齿状的漏缝”。</p>
+<p>允许 <code>-1e-6</code> 的负容差，等于给边界一个”软判断”，把浮点噪声吸收掉。这是光栅化里非常常见的实用主义写法。</p>
+<h3 id="4-5-主函数：一次流程跑出两幅图"><a href="#4-5-主函数：一次流程跑出两幅图" class="headerlink" title="4.5 主函数：一次流程跑出两幅图"></a>4.5 主函数：一次流程跑出两幅图</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">int</span> <span class="title">main</span><span class="params">()</span> </span>&#123;</span><br><span class="line">    lightDir = <span class="built_in">norm</span>(Vec3&#123;<span class="number">0.5</span>, <span class="number">0.3</span>, <span class="number">0.6</span>&#125;);   <span class="comment">// 光源方向（指向光）</span></span><br><span class="line">    viewDir  = <span class="built_in">norm</span>(Vec3&#123;<span class="number">0.0</span>, <span class="number">0.0</span>, <span class="number">1.0</span>&#125;);   <span class="comment">// 视线朝 +z</span></span><br><span class="line"></span><br><span class="line">    Mesh sphere = <span class="built_in">makeSphere</span>(<span class="number">8</span>, <span class="number">16</span>, <span class="number">1.0</span>);   <span class="comment">// 低多边形</span></span><br><span class="line"></span><br><span class="line">    <span class="built_in">clear</span>();</span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">auto</span> &amp;f : sphere.faces) <span class="built_in">raster</span>&lt;<span class="literal">false</span>&gt;(sphere, f);  <span class="comment">// Flat</span></span><br><span class="line">    <span class="built_in">savePPM</span>(<span class="string">&quot;flat_output.ppm&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="built_in">clear</span>();</span><br><span class="line">    <span class="keyword">for</span> (<span class="keyword">auto</span> &amp;f : sphere.faces) <span class="built_in">raster</span>&lt;<span class="literal">true</span>&gt;(sphere, f);   <span class="comment">// Gouraud</span></span><br><span class="line">    <span class="built_in">savePPM</span>(<span class="string">&quot;gouraud_output.ppm&quot;</span>);</span><br><span class="line"></span><br><span class="line">    <span class="built_in">printf</span>(<span class="string">&quot;done\n&quot;</span>);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>注意 <code>lightDir = {0.5, 0.3, 0.6}</code> 是一个<strong>指向光源</strong>的方向（不是光源位置），因为我的光源是”平行光&#x2F;方向光”——所有点共享同一个 <code>L</code>，跟位置无关。这是最简单的光照设置，符合教学场景。</p>
+<p><code>clear()</code> 必须在两次光栅化之间调用，否则第二次渲染会叠加在第一次的帧缓冲上，产生”鬼影”。这是一个极易被忽略、后果却很明显的 bug。</p>
+<hr>
+<h2 id="⑤-踩坑实录"><a href="#⑤-踩坑实录" class="headerlink" title="⑤ 踩坑实录"></a>⑤ 踩坑实录</h2><h3 id="坑-1：重心坐标用了不一致的-area，导致球体”糊成一团”"><a href="#坑-1：重心坐标用了不一致的-area，导致球体”糊成一团”" class="headerlink" title="坑 1：重心坐标用了不一致的 area，导致球体”糊成一团”"></a>坑 1：重心坐标用了不一致的 <code>area</code>，导致球体”糊成一团”</h3><p><strong>症状</strong>：第一次实现时，我在计算 <code>w0</code>、<code>w1</code> 时分别手写了各自的叉积分母（想当然地以为”就是各自子三角形面积”），结果球体颜色完全错乱，看起来像被拍扁的色块。</p>
+<p><strong>错误假设</strong>：以为三个重心坐标可以各自独立用不同的面积归一化。</p>
+<p><strong>真实原因</strong>：<code>w0</code>、<code>w1</code>、<code>w2</code> 必须用<strong>同一个参考面积</strong>（整三角形面积的 2 倍）做分母，才能保证三者在任意像素处加起来等于 1。我用了不同的分母，导致 <code>w0+w1+w2 ≠ 1</code>，插值不再是”凸组合”，颜色被放大&#x2F;缩小，画面彻底崩坏。</p>
+<p><strong>修复方式</strong>：统一用一个 <code>area = (sx1-sx0)*(sy2-sy0) - (sx2-sx0)*(sy1-sy0)</code>，三个权重都除以它，<code>w2 = 1-w0-w1</code>。修复后球体形状正确。</p>
+<h3 id="坑-2：clear-没在两次渲染之间调用，出现”鬼影球”"><a href="#坑-2：clear-没在两次渲染之间调用，出现”鬼影球”" class="headerlink" title="坑 2：clear() 没在两次渲染之间调用，出现”鬼影球”"></a>坑 2：<code>clear()</code> 没在两次渲染之间调用，出现”鬼影球”</h3><p><strong>症状</strong>：Flat 和 Gouraud 两张图，第二张（Gouraud）上隐约能看到第一张（Flat）的轮廓，尤其暗部区域有奇怪的残留。</p>
+<p><strong>错误假设</strong>：以为每次 <code>savePPM</code> 之后再光栅化会”自动清空”帧缓冲。</p>
+<p><strong>真实原因</strong>：<code>rbuf/gbuf/bbuf/zbuf</code> 是全局的持久缓冲，<code>savePPM</code> 只读不写，根本不清空。<code>clear()</code> 没被正确放到两次循环之间（或漏写），第二次光栅化就在残留帧上叠加。</p>
+<p><strong>修复方式</strong>：在每次光栅化循环前显式 <code>clear()</code>，把 z-buffer 重置为 <code>+∞</code>、RGB 清零。这是帧缓冲管理的铁律：<strong>每帧必须先清屏</strong>。</p>
+<h3 id="坑-3：球体”裂开一道缝”——经度首尾没相接"><a href="#坑-3：球体”裂开一道缝”——经度首尾没相接" class="headerlink" title="坑 3：球体”裂开一道缝”——经度首尾没相接"></a>坑 3：球体”裂开一道缝”——经度首尾没相接</h3><p><strong>症状</strong>：球体在某个经度位置上有一条竖直的裂缝，像被刀切开。</p>
+<p><strong>错误假设</strong>：以为 <code>j+1</code> 到 <code>slices-1</code> 就覆盖了整圈经度。</p>
+<p><strong>真实原因</strong>：经度 <code>theta</code> 从 0 到 2π，第 0 个切片 (<code>theta=0</code>) 和第 slices-1 个切片 (<code>theta=2π(1-1/slices)</code>) 在几何上<strong>不重合</strong>，中间还差最后一段弧。如果不做首尾相接，最后一段就会被”跳过”，球体漏一条缝。</p>
+<p><strong>修复方式</strong>：<code>int j1 = (j + 1) % slices;</code> 让第 slices-1 个切片回卷到第 0 个切片，闭环。</p>
+<h3 id="坑-4：高光”消失”——Gouraud-的镜面高光被顶点漏掉"><a href="#坑-4：高光”消失”——Gouraud-的镜面高光被顶点漏掉" class="headerlink" title="坑 4：高光”消失”——Gouraud 的镜面高光被顶点漏掉"></a>坑 4：高光”消失”——Gouraud 的镜面高光被顶点漏掉</h3><p><strong>症状</strong>：镜面高光在 Gouraud 图上要么几乎看不到，要么只在一个顶点处亮一下，整体高光比预期弱很多、且分布”扎堆”在顶点附近。</p>
+<p><strong>错误假设</strong>：以为 Gouraud 只是”稍微不准确”，不该差这么多。</p>
+<p><strong>真实原因</strong>：这是 Gouraud 的<strong>本质缺陷</strong>（2.5 节讲过）。<code>shininess=48</code> 的高光斑非常小，远小于单个三角形。在低多边形球体（8×16 分段）上，每个三角形的面积远大于高光斑面积，于是高光斑大概率落在三角形内部而非顶点上。而我们只在顶点算 <code>specular</code>，三个顶点都在高光斑之外 → 三个 <code>specular≈0</code> → 插值后整个三角形内部都没有高光。高光要么”消失”，要么只在高光斑恰好扫过某个顶点时突然亮起（造成闪烁）。</p>
+<p><strong>归因方式</strong>：这不是 bug，是算法的固有局限，无法在 Gouraud 框架内”修复”。正确做法是：(1) 认识到这是 Flat &lt; Gouraud &lt; Phong 递进关系里 Gouraud 的定位；(2) 如果要保留锐利高光，应升级到 Phong 着色（逐像素算光照）。</p>
+<h3 id="坑-5：area-符号翻转导致高光-阴影位置错误"><a href="#坑-5：area-符号翻转导致高光-阴影位置错误" class="headerlink" title="坑 5：area 符号翻转导致高光&#x2F;阴影位置错误"></a>坑 5：<code>area</code> 符号翻转导致高光&#x2F;阴影位置错误</h3><p><strong>症状</strong>：在调整顶点缠绕顺序之后，球体的亮暗方向反了——本该朝向光源的那一侧变暗，背光侧反而变亮。</p>
+<p><strong>错误假设</strong>：以为只要叉积得到法线就自动”朝外”，不用管缠绕顺序。</p>
+<p><strong>真实原因</strong>：<code>area = (sx1-sx0)*(sy2-sy0)-(sx2-sx0)*(sy1-sy0)</code> 是屏幕空间的带符号面积，符号由三个顶点的<strong>屏幕投影后的缠绕顺序</strong>决定。它和世界空间的面法线朝向<strong>并不必然一致</strong>（透视投影可能翻转方向）。当我把面法线翻转逻辑（<code>if (dot(faceN,centroid)&lt;0)</code>）写错位置或没统一时，会出现世界空间法线正确、但屏幕空间插值权重符号相反的情况。</p>
+<p><strong>修复方式</strong>：把”面法线翻转朝外”这一判据固定在<strong>世界空间</strong>（用世界坐标的 <code>cross(e1,e2)</code> 和 <code>centroid</code>，而不是投影后的屏幕坐标），与屏幕空间的 <code>area</code>（只用于重心坐标插值）彻底解耦。这样两个符号系统各司其职：世界空间负责”光照方向的正确性”，屏幕空间负责”像素插值的正确性”。</p>
+<hr>
+<h2 id="⑥-效果验证与数据"><a href="#⑥-效果验证与数据" class="headerlink" title="⑥ 效果验证与数据"></a>⑥ 效果验证与数据</h2><p>这一节是我的”证据”——不用人眼主观判断，而是用 <code>verify.py</code> 从两张 PPM 里提取出<strong>可量化的数值指标</strong>，从多个角度严格证明 Gouraud 比 Flat 更平滑。</p>
+<h3 id="6-1-有效渲染检查（排除脏数据）"><a href="#6-1-有效渲染检查（排除脏数据）" class="headerlink" title="6.1 有效渲染检查（排除脏数据）"></a>6.1 有效渲染检查（排除脏数据）</h3><p>首先验证两幅图都不是”全黑&#x2F;全白”的废图，前景确实有明暗变化：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br></pre></td><td class="code"><pre><span class="line">=== Flat ===</span><br><span class="line">  整体亮度: mean=0.041 std=0.068 max=0.265</span><br><span class="line">  前景亮度: mean=0.149 std=0.025</span><br><span class="line"></span><br><span class="line">=== Gouraud ===</span><br><span class="line">  整体亮度: mean=0.042 std=0.070 max=0.376</span><br><span class="line">  前景亮度: mean=0.152 std=0.032</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li>两者 <code>max</code> 都远大于 0.1（有亮部）；</li>
+<li>前景 <code>std</code> 都大于 0.02（有明暗变化，不是单调涂色）；</li>
+<li><strong>Gouraud 的 <code>max=0.376</code> 明显高于 Flat 的 <code>0.265</code></strong>——这印证了 Gouraud 的高光更集中、峰值更亮（因为高光落到了顶点附近被完整保留，而 Flat 每个面的高光被”抹平”在整个面内）。</li>
+</ul>
+<h3 id="6-2-核心指标①：亮度离散化程度（非空亮度桶数）"><a href="#6-2-核心指标①：亮度离散化程度（非空亮度桶数）" class="headerlink" title="6.2 核心指标①：亮度离散化程度（非空亮度桶数）"></a>6.2 核心指标①：亮度离散化程度（非空亮度桶数）</h3><p>这是<strong>最关键</strong>的一项。思路：把前景像素亮度投影到 512 个直方图桶，统计”非空桶的数量”。</p>
+<ul>
+<li>如果每个三角形是<strong>常量颜色</strong>（Flat），那么前景亮度只取少数几个离散值 → 非空桶很少；</li>
+<li>如果能连续渐变（Gouraud），亮度会覆盖大量不同的桶 → 非空桶很多。</li>
+</ul>
+<p>实验结果：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">=== 亮度离散化程度(512-bin 非空桶数) ===</span><br><span class="line">  Flat    5 个非空亮度桶</span><br><span class="line">  Gouraud 102 个非空亮度桶</span><br></pre></td></tr></table></figure>
+
+<p><strong>Flat 只有 5 个非空亮度桶，Gouraud 有 102 个</strong>——差距是 20 倍。这定量地证明了：Flat 的前景颜色是”稀疏的离散峰值”（只有 5 档亮度），而 Gouraud 是”连续平滑的分布”（102 档亮度）。这正是”马赛克 vs 平滑”的数值本质。</p>
+<h3 id="6-3-核心指标②：亮度集中度（前-5-桶覆盖比例）"><a href="#6-3-核心指标②：亮度集中度（前-5-桶覆盖比例）" class="headerlink" title="6.3 核心指标②：亮度集中度（前 5 桶覆盖比例）"></a>6.3 核心指标②：亮度集中度（前 5 桶覆盖比例）</h3><p>第二个指标衡量亮度的”尖峰程度”。对非空桶排序，看前 5 个最亮的桶覆盖了多少前景像素：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">=== 亮度集中度(前5桶覆盖比例, Flat 应更高=更离散) ===</span><br><span class="line">  Flat    前5桶占 100.0%</span><br><span class="line">  Gouraud 前5桶占 89.5%</span><br></pre></td></tr></table></figure>
+
+<p><strong>Flat 前 5 桶覆盖了 100% 的前景像素</strong>——这意味着整个前景只有不超过 5 种亮度值（严格说就是那 5 个非空桶），完全符合”常量面片”的预期。Gouraud 前 5 桶只占 89.5%，说明还有 10.5% 的像素分布在更暗&#x2F;更细的亮度档位上，亮度分布更”散开”、更平滑。</p>
+<h3 id="6-4-核心指标③：边缘梯度分布（强梯度占比）"><a href="#6-4-核心指标③：边缘梯度分布（强梯度占比）" class="headerlink" title="6.4 核心指标③：边缘梯度分布（强梯度占比）"></a>6.4 核心指标③：边缘梯度分布（强梯度占比）</h3><p>第三个指标直接测量”面片边界跳变”。用相邻像素亮度差的绝对值（gradient magnitude）作为度量：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">=== 梯度幅度(相邻像素亮度差)分布 ===</span><br><span class="line">  Flat    mean=0.00015  P95=0.00000  &gt;0.05占比=0.13%</span><br><span class="line">  Gouraud mean=0.00033  P95=0.00392  &gt;0.05占比=0.00%</span><br></pre></td></tr></table></figure>
+
+<ul>
+<li><strong>Flat 有 0.13% 的相邻像素对亮度差 &gt;0.05</strong>——这些就是”面片边界跳变”：面片内部梯度&#x3D;0（常量），但边界处相邻面片颜色突然不同，产生一个强梯度尖峰。</li>
+<li><strong>Gouraud 强梯度占比 &#x3D; 0.00%</strong>——几乎没有 &gt;0.05 的跳变，因为颜色跨面连续，梯度都是平滑的小值（<code>P95=0.00392</code>，一个很小但均匀分布的梯度）。</li>
+</ul>
+<p>这个 0.13% vs 0.00% 的对比，用数据直接”看到”了 Flat 的面片接缝和 Gouraud 的光滑过渡。</p>
+<h3 id="6-5-可视化对比"><a href="#6-5-可视化对比" class="headerlink" title="6.5 可视化对比"></a>6.5 可视化对比</h3><table>
+<thead>
+<tr>
+<th></th>
+<th>Flat 着色</th>
+<th>Gouraud 着色</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>渲染结果</td>
+<td><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/flat_shading.png" alt="Flat"></td>
+<td><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png" alt="Gouraud"></td>
+</tr>
+<tr>
+<td>面片边界</td>
+<td>明显（三角形接缝清晰可见）</td>
+<td>无（平滑连续）</td>
+</tr>
+<tr>
+<td>亮度档位</td>
+<td>5 档（常量面片）</td>
+<td>102 档（连续渐变）</td>
+</tr>
+<tr>
+<td>强梯度占比</td>
+<td>0.13%（边界跳变）</td>
+<td>0.00%（无跳变）</td>
+</tr>
+</tbody></table>
+<h3 id="6-6-验证脚本的最终裁决"><a href="#6-6-验证脚本的最终裁决" class="headerlink" title="6.6 验证脚本的最终裁决"></a>6.6 验证脚本的最终裁决</h3><figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">=== 全部量化验证通过 ✓ ===</span><br><span class="line">1. 有效渲染: 两图均非全黑/全白, 前景有明暗变化</span><br><span class="line">2. 亮度等级: Gouraud(102桶) &gt; Flat(5桶) — Gouraud 更平滑连续</span><br><span class="line">3. 亮度集中度: Flat(100.0%) &gt; Gouraud(89.5%) — Flat 呈常量面片</span><br><span class="line">4. 强梯度占比: Flat(0.13%) &gt; Gouraud(0.00%) — Flat 有面片边界跳变</span><br></pre></td></tr></table></figure>
+
+<p>四条断言全部通过，从离散程度、集中度、梯度分布三个正交维度，交叉验证了同一个结论：<strong>Gouraud 着色确实在逐顶点插值下产生了比 Flat 更平滑连续的照明过渡</strong>。</p>
+<hr>
+<h2 id="⑦-总结与延伸"><a href="#⑦-总结与延伸" class="headerlink" title="⑦ 总结与延伸"></a>⑦ 总结与延伸</h2><h3 id="技术局限性"><a href="#技术局限性" class="headerlink" title="技术局限性"></a>技术局限性</h3><ol>
+<li><p><strong>镜面高光丢失</strong>（最致命）。<code>shininess</code> 较高的镜面项在 Gouraud 下会被顶点”漏掉”，高光斑可能完全消失或闪烁。这是 Gouraud 无法靠调参解决的硬伤，只能靠升级到 Phong（逐像素）来根治。</p>
+</li>
+<li><p><strong>一阶不连续</strong>。Gouraud 的颜色场是 C^0 连续（颜色连续），但梯度在三角形边界处仍不连续，理论上仍有轻微的”面片感”，尤其在顶点稀疏、光照变化剧烈的区域。</p>
+</li>
+<li><p><strong>对顶点密度的依赖</strong>。插值误差随顶点间距缩小而二次收敛，所以低多边形网格上 Gouraud 的近似误差明显；只有顶点足够密，它才接近真实逐像素光照。</p>
+</li>
+</ol>
+<h3 id="为什么不直接用-Phong？"><a href="#为什么不直接用-Phong？" class="headerlink" title="为什么不直接用 Phong？"></a>为什么不直接用 Phong？</h3><p>这是一个自然的疑问。答案是<strong>成本权衡</strong>：Gouraud 把光照计算从”每像素一次”降到”每顶点一次”，顶点数通常比覆盖像素数少一个数量级（甚至更多）。在移动端、嵌入式、或顶点密集网格上，这个节省是决定性的。理解了 Gouraud，也就理解了现代 GPU 管线里”顶点着色器 vs 片段着色器”分工的本质。</p>
+<h3 id="可继续优化的方向"><a href="#可继续优化的方向" class="headerlink" title="可继续优化的方向"></a>可继续优化的方向</h3><ol>
+<li><p><strong>升级到 Phong 着色</strong>：在光栅化循环里插值的是<strong>法线</strong>（而非颜色），再逐像素跑 <code>shadePoint</code>。这是最自然的下一步，能完整呈现高光。</p>
+</li>
+<li><p><strong>透视修正插值</strong>：我的实现里对投影后的 2D 屏幕坐标做重心插值，严格说应该用 <strong>1&#x2F;z 的透视修正</strong>（perspective-correct interpolation），否则透视相机下会有轻微误差。正交相机下没有这个问题。</p>
+</li>
+<li><p><strong>顶点法线平均</strong>：球体法线&#x3D;归一化位置是”作弊”（球体的特殊性质）。通用网格需要把共享每个顶点的所有面片法线做平均（area-weighted），得到平滑的顶点法线——这本身就是 Gouraud&#x2F;Phong 平滑的关键前提，值得单独写一篇。</p>
+</li>
+<li><p><strong>加入距离衰减与多光源</strong>：目前是方向光（无距离衰减），可以加 <code>1/d²</code> 衰减、彩色光源、多光源，扩展 <code>shadePoint</code> 的 <code>pos</code> 参数就能派上用场。</p>
+</li>
+</ol>
+<h3 id="与本系列其他文章的关联"><a href="#与本系列其他文章的关联" class="headerlink" title="与本系列其他文章的关联"></a>与本系列其他文章的关联</h3><ul>
+<li><strong>Blinn-Phong 逐像素着色（09-14）</strong>：本文的光照模型就是 Blinn-Phong，那一篇讲的是逐像素版本，两者对照可以完整理解”着色频率”。</li>
+<li><strong>各向异性 GGX BRDF（11-25）</strong>：从固定的 Blinn-Phong 走向基于物理的 BRDF，镜面高光的”形状”从圆斑变成拉伸的椭圆。</li>
+<li><strong>透视校正纹理映射（06-27）</strong>：就是本文”延伸方向 2”提到的 perspective-correct interpolation，两者用的是同一个数学工具（重心坐标 + 1&#x2F;z 修正）。</li>
+</ul>
+<hr>
+<p><strong>日拱一卒</strong>，明天继续。着色频率三连（Flat → Gouraud → Phong）走到第二站，下一步就是用逐像素法线插值补上 Gouraud 漏掉的那片高光。</p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://chiuhoukazusa.github.io">Chiuhou</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://chiuhoukazusa.github.io/2026/12/05/daily-coding-gouraud-shading-2026-12-05/">https://chiuhoukazusa.github.io/2026/12/05/daily-coding-gouraud-shading-2026-12-05/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://chiuhoukazusa.github.io" target="_blank">Chiuhou 技术博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/C/">C++</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E5%9B%BE%E5%BD%A2%E5%AD%A6/">图形学</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E6%AF%8F%E6%97%A5%E4%B8%80%E7%BB%83/">每日一练</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E7%9D%80%E8%89%B2/">着色</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E5%85%89%E7%85%A7/">光照</a></div><div class="post-share"><div class="social-share" data-image="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/chiuhou-tech-blog/2026/12/04/daily-coding-poisson-disk-sampling-2026-12-04/" title="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-04-poisson-disk-sampling/poisson_disk_output.png" onerror="onerror=null;src='/chiuhou-tech-blog/images/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)</div></div><div class="info-2"><div class="info-item-1">泊松盘采样 (Bridson 算法与蓝噪声点集)日拱一卒，功不唐捐。 这是每日编程实践系列的新一篇，今天的主题是泊松盘采样（Poisson Disk Sampling）——一个在图形学与游戏开发里看似冷门、实则无处不在的基础算法。 如果你仔细观察过那些”看起来自然、不扎堆、也不留大空洞”的点集——比如游戏里随机撒在草地上的花朵、森林里随机分布的树木、贴图里随机摆放的噪点纹理、甚至光线追踪器发射的采样光线——它们几乎都不是用”每个点独立随机”的方式生成的，而是用一种叫**蓝噪声（Blue Noise）**的分布。 独立随机（白噪声）听起来最”随机”，但它有一个致命缺陷：点会聚团。一百个点撒在平面上，你往往会看到一堆点挤在某个角落，同时另一片区域空空如也。对人眼来说，聚团和高密度的”紧”与稀疏的”空”会形成刺眼的视觉伪影，对采样来说这意味着信息冗余与浪费——两个挤在一起的采样点几乎没有提供比一个点更多的信息。 泊松盘采样就是解决这个问题的最经典方案。今天我会从零实现它，重点讲清楚 Bridson 算法那条”看起来没问题、跑起来却悄悄破坏约束”的坑，以及我们如何用纯数值手段（而不是人眼...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/chiuhou-tech-blog/2026/03/02/daily-coding-bspline-curve-2026-03-02/" title="每日编程实践: B-spline 曲线渲染器"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/03/03-02-bspline-curve/bspline_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-03-02</div><div class="info-item-2">每日编程实践: B-spline 曲线渲染器</div></div><div class="info-2"><div class="info-item-1">B-spline 曲线渲染器继上周的 Bezier 曲线（02-22）之后，今天实现 B-spline 曲线——这是现代 CAD 系统和 NURBS 曲线的基础，也是 Bezier 曲线的重要进化。 项目目标实现一个完整的 B-spline 曲线渲染器，核心要求：  Cox-de Boor 递归算法 - B-spline 基函数的标准实现 两种节点向量 - 均匀（Uniform）和端点插值（Clamped） 多阶次展示 - 二次（Degree 2）和三次（Degree 3） 与 Bezier 对比 - 直观展示局部控制性的优势  B-spline vs Bezier：核心区别在动手写代码前，先搞清楚为什么要有 B-spline：    特性 Bezier B-spline    控制点数与曲线次数 次数 &#x3D; 控制点数 - 1 次数独立于控制点数   局部控制 ❌ 移动任一点影响整条曲线 ✅ 只影响局部 (degree+1) 段   端点插值 总是通过端点 只有 Clamped 模式才经过   适合场景 少控制点的简单曲线 复杂形状、CAD 设计   局部控制性是 B-s...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/03/daily-coding-disney-brdf-2026-04-03/" title="每日编程实践: Disney Principled BRDF Renderer"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-03-disney-brdf/disney_brdf_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-03</div><div class="info-item-2">每日编程实践: Disney Principled BRDF Renderer</div></div><div class="info-2"><div class="info-item-1">背景与动机在现代实时渲染和离线渲染领域，材质系统是最核心的模块之一。早期的渲染系统采用 Phong 或 Blinn-Phong 模型，这些模型参数对美术不直观——改变”高光指数”时，你无法直觉判断结果。而且这些模型能量不守恒：高光加上漫反射经常超过入射光能量，导致不真实感。 2012 年，Burley 在 SIGGRAPH 发表了《Physically-Based Shading at Disney》，提出了 Principled BRDF（原则性双向反射分布函数）。这个模型的核心哲学不是追求”物理精确”，而是追求对艺术家直觉友好 + 足够真实：  对艺术家友好：所有参数都在 [0, 1] 范围内，语义直观（metallic&#x3D;0 是绝缘体，&#x3D;1 是金属） 能量守恒：漫反射和镜面反射之和不超过入射能量 适用广泛：皮肤、金属、玻璃、布料，用同一套参数系统搞定  工业界使用场景Disney BRDF 或其变体已经被以下系统采用：  Unreal Engine 4&#x2F;5：Epic 改良了 Disney BRDF，称为”UE4 Shading Model”，是 ...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/06/27/daily-coding-perspective-correct-texture-mapping-2026-06-27/" title="每日编程实践: 透视校正纹理映射"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/06/06-27-perspective-correct-texture-mapping/output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-06-27</div><div class="info-item-2">每日编程实践: 透视校正纹理映射</div></div><div class="info-2"><div class="info-item-1">背景与动机纹理映射（Texture Mapping）是实时渲染中最基础也最常用的技术之一。它的核心思想很简单：把一张二维图片”贴”到三维几何表面上，让几何体拥有丰富的表面细节而不需要额外的几何复杂度。 但这里有一个非常容易掉进去的坑——透视校正。 想象你正在开发一个游戏引擎的软件光栅化器。你已经实现了三角形光栅化、重心坐标插值、纹理双线性采样——一切看起来都很完美。你把一张棋盘格纹理贴到一个平放的四边形上，渲染结果完美无瑕。然后你把相机稍微倾斜一点……棋盘格开始变得奇怪，纹理会像融化的冰淇淋一样扭曲。 这就是经典的”Affine 纹理映射”问题：在屏幕空间线性插值 UV 坐标，在存在透视投影时会导致严重的视觉错误。 这个问题在工业界有真实的危害性：  PlayStation 1 (1994) 的 GPU 只支持 Affine 纹理映射。你在 PS1 游戏中看到的纹理扭曲（特别是墙面和地板）就是这个原因。当时硬件没有透视校正能力，开发者需要将模型细分（tessellation）更多三角形来缓解问题。 PlayStation 2 &#x2F; Dreamcast 的 GPU 已经支持...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/03/23/daily-coding-voxel-cone-tracing-2026-03-23/" title="每日编程实践: Voxel Cone Tracing — 用体素锥形追踪实现近似全局光照"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/03/03-23-voxel-cone-tracing/vct_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-03-23</div><div class="info-item-2">每日编程实践: Voxel Cone Tracing — 用体素锥形追踪实现近似全局光照</div></div><div class="info-2"><div class="info-item-1">一、背景与动机全局光照的工程困境光线追踪可以精确计算全局光照（Global Illumination，GI），但在实时渲染场景下代价极高。渲染一帧 1080P 图像，路径追踪往往需要每像素几十甚至上百条路径才能收敛——这对于 60FPS 的游戏来说显然不现实。 游戏引擎里用了哪些方案来”作弊”？  光照贴图（Lightmap）：离线烘焙，无法响应动态物体 Irradiance Volume（光照探针）：动态性好，但空间分辨率有限 SSAO（屏幕空间环境光遮蔽）：只用屏幕信息，遮蔽范围受限 Lumen（UE5）：混合 SDF 追踪 + Radiance Cache，非常复杂  2011 年，Cyril Crassin 等人提出了 Voxel Cone Tracing（VCT），发表在 SIGGRAPH 论文”Interactive Indirect Illumination Using Voxel Cone Tracing”中。VCT 的核心思想是：  把场景体素化成一个带 Mipmap 的 3D 纹理，然后在着色时沿锥形方向”扫描”这个 3D 纹理，近似计算来自各方向的间接辐射度...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/29/daily-coding-sss-renderer-2026-04-29/" title="每日编程实践: Subsurface Scattering (SSS) Renderer — 次表面散射渲染"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-29-sss-renderer/sss_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-29</div><div class="info-item-2">每日编程实践: Subsurface Scattering (SSS) Renderer — 次表面散射渲染</div></div><div class="info-2"><div class="info-item-1">一、背景与动机为什么需要次表面散射？在照片级渲染中，有一类材质的表现一直是难题：半透明材质。 当你用标准的 Lambert 漫反射模型渲染一张人脸时，会发现效果永远”不对劲”——皮肤看起来像是涂了一层哑光油漆，既没有活人脸上那种温润的透光感，也缺乏皮下组织带来的红润色调。同样的问题出现在蜡烛、大理石、玉石、牛奶、树叶等材质上。 根本原因：Lambert 模型假设光线在表面发生漫反射，照射点与出射点相同。但真实世界中，大量材质对光线是半透明的——光子穿入表面、在内部经历多次散射、从另一个位置射出。这个过程叫做次表面散射（Subsurface Scattering，SSS）。 用公式表示：  标准 BRDF（Bidirectional Reflectance Distribution Function）：$f_r(x_i, \omega_i, \omega_o)$，出射点 &#x3D; 入射点 BSSRDF（Bidirectional Subsurface Scattering Reflectance Distribution Function）：$S(x_i, \omega_i, ...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/05/09/daily-coding-obj-pbr-renderer-2026-05-09/" title="每日编程实践: OBJ Mesh PBR Renderer — 从网格文件解析到 Cook-Torrance BRDF"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/05/05-09-obj-pbr-renderer/obj_pbr_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-05-09</div><div class="info-item-2">每日编程实践: OBJ Mesh PBR Renderer — 从网格文件解析到 Cook-Torrance BRDF</div></div><div class="info-2"><div class="info-item-1">今天实现一个完整的 OBJ 格式网格渲染器，集成了 MTL 材质解析和完整的 PBR（Physically Based Rendering）管线。这是本系列第一次渲染”来自文件的网格”，而非程序化几何体，所以核心挑战在于如何在软光栅器框架中正确处理格式解析、透视插值和 PBR 着色。    ① 背景与动机为什么要支持 OBJ 格式？在之前二十多篇实践里，所有几何体都是程序化生成的：球体靠参数方程、地形靠 Perlin 噪声、布料靠弹簧网格。这种方式足以验证渲染算法，却无法展示”真实内容”——游戏引擎里 99% 的场景资产都来自 OBJ &#x2F; FBX &#x2F; GLTF 等文件格式，场景设计师在 Blender&#x2F;Maya 里建模，导出给引擎加载。 没有文件加载能力，渲染器就只是个算法演示台，不是真正的渲染器。 从工业界视角：  Unreal Engine：FBX 导入管线，最终解析为 FRawMesh 和 FStaticMeshLODResources Unity：AssetImporter 将 OBJ&#x2F;FBX 转化为内部 Mesh 对象 Blend...</div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/chiuhou-tech-blog/images/Melina.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="avatar"/></div><div class="author-info-name">Chiuhou</div><div class="author-info-description">记录编程学习和项目实践，专注图形学、算法与工程实践</div><div class="site-data"><a href="/chiuhou-tech-blog/archives/"><div class="headline">文章</div><div class="length-num">215</div></a><a href="/chiuhou-tech-blog/tags/"><div class="headline">标签</div><div class="length-num">221</div></a><a href="/chiuhou-tech-blog/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/xxxxxx"><i class="fab fa-github"></i><span>Follow Me</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#Gouraud-%E7%9D%80%E8%89%B2-%E9%80%90%E9%A1%B6%E7%82%B9%E6%8F%92%E5%80%BC%E5%85%89%E7%85%A7"><span class="toc-number">1.</span> <span class="toc-text">Gouraud 着色 (逐顶点插值光照)</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A0-%E8%83%8C%E6%99%AF%E4%B8%8E%E5%8A%A8%E6%9C%BA"><span class="toc-number">1.1.</span> <span class="toc-text">① 背景与动机</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%80%E4%B8%AA%E7%90%83%E4%BD%93%E5%BC%95%E5%8F%91%E7%9A%84%E2%80%9D%E9%A9%AC%E8%B5%9B%E5%85%8B%E2%80%9D%E7%81%BE%E9%9A%BE"><span class="toc-number">1.1.1.</span> <span class="toc-text">一个球体引发的”马赛克”灾难</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Gouraud-%E7%9A%84%E7%9B%B4%E8%A7%89%EF%BC%9A%E6%8A%8A%E2%80%9D%E9%9D%A2%E7%BA%A7%E2%80%9D%E6%8F%90%E5%8D%87%E5%88%B0%E2%80%9D%E9%A1%B6%E7%82%B9%E7%BA%A7%E2%80%9D"><span class="toc-number">1.1.2.</span> <span class="toc-text">Gouraud 的直觉：把”面级”提升到”顶点级”</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E2%80%9D%E9%A1%B6%E7%82%B9%E6%8F%92%E5%80%BC%E2%80%9D%E5%B1%85%E7%84%B6%E7%AE%A1%E7%94%A8"><span class="toc-number">1.1.3.</span> <span class="toc-text">为什么”顶点插值”居然管用</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%B7%A5%E4%B8%9A%E7%95%8C%E7%9A%84%E7%9C%9F%E5%AE%9E%E4%BD%BF%E7%94%A8%E5%9C%BA%E6%99%AF"><span class="toc-number">1.1.4.</span> <span class="toc-text">工业界的真实使用场景</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%89%E7%A7%8D%E7%9D%80%E8%89%B2%E7%9A%84%E5%AE%9A%E6%80%A7%E5%AF%B9%E6%AF%94"><span class="toc-number">1.1.5.</span> <span class="toc-text">三种着色的定性对比</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A1-%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86"><span class="toc-number">1.2.</span> <span class="toc-text">② 核心原理</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-Blinn-Phong-%E5%85%89%E7%85%A7%E6%A8%A1%E5%9E%8B%EF%BC%88%E6%88%91%E4%BB%AC%E5%AE%9E%E9%99%85%E7%94%A8%E7%9A%84%EF%BC%89"><span class="toc-number">1.2.1.</span> <span class="toc-text">2.1 Blinn-Phong 光照模型（我们实际用的）</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E7%8E%AF%E5%A2%83%E5%85%89%E9%A1%B9-ambient"><span class="toc-number">1.2.1.1.</span> <span class="toc-text">环境光项 ambient</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%BC%AB%E5%8F%8D%E5%B0%84%E9%A1%B9-diffuse%EF%BC%88Lambert-%E4%BD%99%E5%BC%A6%E5%AE%9A%E5%BE%8B%EF%BC%89"><span class="toc-number">1.2.1.2.</span> <span class="toc-text">漫反射项 diffuse（Lambert 余弦定律）</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E9%95%9C%E9%9D%A2%E9%A1%B9-specular%EF%BC%88Blinn-Phong-%E5%8D%8A%E7%A8%8B%E5%90%91%E9%87%8F%EF%BC%89"><span class="toc-number">1.2.1.3.</span> <span class="toc-text">镜面项 specular（Blinn-Phong 半程向量）</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-%E7%9D%80%E8%89%B2%E9%A2%91%E7%8E%87%EF%BC%9A%E6%A0%B8%E5%BF%83%E6%9D%83%E8%A1%A1"><span class="toc-number">1.2.2.</span> <span class="toc-text">2.2 着色频率：核心权衡</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-%E9%87%8D%E5%BF%83%E5%9D%90%E6%A0%87%E6%8F%92%E5%80%BC%EF%BC%9AGouraud-%E7%9A%84%E6%95%B0%E5%AD%A6%E6%A0%B8%E5%BF%83"><span class="toc-number">1.2.3.</span> <span class="toc-text">2.3 重心坐标插值：Gouraud 的数学核心</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-4-%E4%B8%BA%E4%BB%80%E4%B9%88-Flat-%E4%BC%9A%E8%B7%B3%E5%8F%98%E3%80%81Gouraud-%E4%B8%8D%E4%BC%9A"><span class="toc-number">1.2.4.</span> <span class="toc-text">2.4 为什么 Flat 会跳变、Gouraud 不会</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-5-Gouraud-%E7%9A%84%E6%95%B0%E5%AD%A6%E5%B1%80%E9%99%90%EF%BC%88%E4%B8%BA%E4%BB%80%E4%B9%88%E9%AB%98%E5%85%89%E4%BC%9A%E8%A2%AB%E6%BC%8F%E6%8E%89%EF%BC%89"><span class="toc-number">1.2.5.</span> <span class="toc-text">2.5 Gouraud 的数学局限（为什么高光会被漏掉）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A2-%E5%AE%9E%E7%8E%B0%E6%9E%B6%E6%9E%84"><span class="toc-number">1.3.</span> <span class="toc-text">③ 实现架构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E6%95%B4%E4%BD%93%E6%95%B0%E6%8D%AE%E6%B5%81"><span class="toc-number">1.3.1.</span> <span class="toc-text">3.1 整体数据流</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.3.2.</span> <span class="toc-text">3.2 数据结构设计</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E7%90%83%E4%BD%93%E7%BD%91%E6%A0%BC%E7%94%9F%E6%88%90%EF%BC%88%E7%BB%8F%E7%BA%AC%E7%BA%BF%E7%BB%86%E5%88%86%EF%BC%89"><span class="toc-number">1.3.3.</span> <span class="toc-text">3.3 球体网格生成（经纬线细分）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-%E6%8A%95%E5%BD%B1%E4%B8%8E%E5%9D%90%E6%A0%87%E7%B3%BB%E7%BB%9F"><span class="toc-number">1.3.4.</span> <span class="toc-text">3.4 投影与坐标系统</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-5-%E9%80%90%E9%A1%B6%E7%82%B9%E5%85%89%E7%85%A7%E8%AE%A1%E7%AE%97%EF%BC%88Gouraud-%E7%9A%84%E8%B5%B7%E7%82%B9%EF%BC%89"><span class="toc-number">1.3.5.</span> <span class="toc-text">3.5 逐顶点光照计算（Gouraud 的起点）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-6-%E5%85%89%E6%A0%85%E5%8C%96%E6%A0%B8%E5%BF%83%EF%BC%9A%E9%87%8D%E5%BF%83%E5%9D%90%E6%A0%87-%E6%8F%92%E5%80%BC"><span class="toc-number">1.3.6.</span> <span class="toc-text">3.6 光栅化核心：重心坐标 + 插值</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A3-%E5%85%B3%E9%94%AE%E4%BB%A3%E7%A0%81%E8%A7%A3%E6%9E%90"><span class="toc-number">1.4.</span> <span class="toc-text">④ 关键代码解析</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E7%94%A8-template-%E8%80%8C%E4%B8%8D%E6%98%AF%E8%BF%90%E8%A1%8C%E6%97%B6%E5%88%86%E6%94%AF"><span class="toc-number">1.4.1.</span> <span class="toc-text">4.1 为什么用 template &lt;bool GOURAUD&gt; 而不是运行时分支</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-%E9%9D%A2%E6%B3%95%E7%BA%BF%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E2%80%9D%E7%BF%BB%E8%BD%AC%E6%9C%9D%E5%A4%96%E2%80%9D"><span class="toc-number">1.4.2.</span> <span class="toc-text">4.2 面法线为什么需要”翻转朝外”</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-3-%E9%87%8D%E5%BF%83%E5%9D%90%E6%A0%87%E7%9A%84%E2%80%9D%E9%9D%A2%E7%A7%AF%E6%AF%94%E2%80%9D%E7%9B%B4%E8%A7%89%E4%B8%8E%E4%BB%A3%E7%A0%81%E5%85%AC%E5%BC%8F"><span class="toc-number">1.4.3.</span> <span class="toc-text">4.3 重心坐标的”面积比”直觉与代码公式</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-4-%E5%83%8F%E7%B4%A0%E5%86%85%E9%83%A8-%E5%A4%96%E9%83%A8%E5%88%A4%E5%AE%9A%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E5%85%81%E8%AE%B8-1e-6-%E7%9A%84%E5%AE%B9%E5%B7%AE"><span class="toc-number">1.4.4.</span> <span class="toc-text">4.4 像素内部 &#x2F; 外部判定：为什么要允许 -1e-6 的容差</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-5-%E4%B8%BB%E5%87%BD%E6%95%B0%EF%BC%9A%E4%B8%80%E6%AC%A1%E6%B5%81%E7%A8%8B%E8%B7%91%E5%87%BA%E4%B8%A4%E5%B9%85%E5%9B%BE"><span class="toc-number">1.4.5.</span> <span class="toc-text">4.5 主函数：一次流程跑出两幅图</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A4-%E8%B8%A9%E5%9D%91%E5%AE%9E%E5%BD%95"><span class="toc-number">1.5.</span> <span class="toc-text">⑤ 踩坑实录</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9D%91-1%EF%BC%9A%E9%87%8D%E5%BF%83%E5%9D%90%E6%A0%87%E7%94%A8%E4%BA%86%E4%B8%8D%E4%B8%80%E8%87%B4%E7%9A%84-area%EF%BC%8C%E5%AF%BC%E8%87%B4%E7%90%83%E4%BD%93%E2%80%9D%E7%B3%8A%E6%88%90%E4%B8%80%E5%9B%A2%E2%80%9D"><span class="toc-number">1.5.1.</span> <span class="toc-text">坑 1：重心坐标用了不一致的 area，导致球体”糊成一团”</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9D%91-2%EF%BC%9Aclear-%E6%B2%A1%E5%9C%A8%E4%B8%A4%E6%AC%A1%E6%B8%B2%E6%9F%93%E4%B9%8B%E9%97%B4%E8%B0%83%E7%94%A8%EF%BC%8C%E5%87%BA%E7%8E%B0%E2%80%9D%E9%AC%BC%E5%BD%B1%E7%90%83%E2%80%9D"><span class="toc-number">1.5.2.</span> <span class="toc-text">坑 2：clear() 没在两次渲染之间调用，出现”鬼影球”</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9D%91-3%EF%BC%9A%E7%90%83%E4%BD%93%E2%80%9D%E8%A3%82%E5%BC%80%E4%B8%80%E9%81%93%E7%BC%9D%E2%80%9D%E2%80%94%E2%80%94%E7%BB%8F%E5%BA%A6%E9%A6%96%E5%B0%BE%E6%B2%A1%E7%9B%B8%E6%8E%A5"><span class="toc-number">1.5.3.</span> <span class="toc-text">坑 3：球体”裂开一道缝”——经度首尾没相接</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9D%91-4%EF%BC%9A%E9%AB%98%E5%85%89%E2%80%9D%E6%B6%88%E5%A4%B1%E2%80%9D%E2%80%94%E2%80%94Gouraud-%E7%9A%84%E9%95%9C%E9%9D%A2%E9%AB%98%E5%85%89%E8%A2%AB%E9%A1%B6%E7%82%B9%E6%BC%8F%E6%8E%89"><span class="toc-number">1.5.4.</span> <span class="toc-text">坑 4：高光”消失”——Gouraud 的镜面高光被顶点漏掉</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%9D%91-5%EF%BC%9Aarea-%E7%AC%A6%E5%8F%B7%E7%BF%BB%E8%BD%AC%E5%AF%BC%E8%87%B4%E9%AB%98%E5%85%89-%E9%98%B4%E5%BD%B1%E4%BD%8D%E7%BD%AE%E9%94%99%E8%AF%AF"><span class="toc-number">1.5.5.</span> <span class="toc-text">坑 5：area 符号翻转导致高光&#x2F;阴影位置错误</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A5-%E6%95%88%E6%9E%9C%E9%AA%8C%E8%AF%81%E4%B8%8E%E6%95%B0%E6%8D%AE"><span class="toc-number">1.6.</span> <span class="toc-text">⑥ 效果验证与数据</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#6-1-%E6%9C%89%E6%95%88%E6%B8%B2%E6%9F%93%E6%A3%80%E6%9F%A5%EF%BC%88%E6%8E%92%E9%99%A4%E8%84%8F%E6%95%B0%E6%8D%AE%EF%BC%89"><span class="toc-number">1.6.1.</span> <span class="toc-text">6.1 有效渲染检查（排除脏数据）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-2-%E6%A0%B8%E5%BF%83%E6%8C%87%E6%A0%87%E2%91%A0%EF%BC%9A%E4%BA%AE%E5%BA%A6%E7%A6%BB%E6%95%A3%E5%8C%96%E7%A8%8B%E5%BA%A6%EF%BC%88%E9%9D%9E%E7%A9%BA%E4%BA%AE%E5%BA%A6%E6%A1%B6%E6%95%B0%EF%BC%89"><span class="toc-number">1.6.2.</span> <span class="toc-text">6.2 核心指标①：亮度离散化程度（非空亮度桶数）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-3-%E6%A0%B8%E5%BF%83%E6%8C%87%E6%A0%87%E2%91%A1%EF%BC%9A%E4%BA%AE%E5%BA%A6%E9%9B%86%E4%B8%AD%E5%BA%A6%EF%BC%88%E5%89%8D-5-%E6%A1%B6%E8%A6%86%E7%9B%96%E6%AF%94%E4%BE%8B%EF%BC%89"><span class="toc-number">1.6.3.</span> <span class="toc-text">6.3 核心指标②：亮度集中度（前 5 桶覆盖比例）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-4-%E6%A0%B8%E5%BF%83%E6%8C%87%E6%A0%87%E2%91%A2%EF%BC%9A%E8%BE%B9%E7%BC%98%E6%A2%AF%E5%BA%A6%E5%88%86%E5%B8%83%EF%BC%88%E5%BC%BA%E6%A2%AF%E5%BA%A6%E5%8D%A0%E6%AF%94%EF%BC%89"><span class="toc-number">1.6.4.</span> <span class="toc-text">6.4 核心指标③：边缘梯度分布（强梯度占比）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-5-%E5%8F%AF%E8%A7%86%E5%8C%96%E5%AF%B9%E6%AF%94"><span class="toc-number">1.6.5.</span> <span class="toc-text">6.5 可视化对比</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-6-%E9%AA%8C%E8%AF%81%E8%84%9A%E6%9C%AC%E7%9A%84%E6%9C%80%E7%BB%88%E8%A3%81%E5%86%B3"><span class="toc-number">1.6.6.</span> <span class="toc-text">6.6 验证脚本的最终裁决</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A6-%E6%80%BB%E7%BB%93%E4%B8%8E%E5%BB%B6%E4%BC%B8"><span class="toc-number">1.7.</span> <span class="toc-text">⑦ 总结与延伸</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#%E6%8A%80%E6%9C%AF%E5%B1%80%E9%99%90%E6%80%A7"><span class="toc-number">1.7.1.</span> <span class="toc-text">技术局限性</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%BA%E4%BB%80%E4%B9%88%E4%B8%8D%E7%9B%B4%E6%8E%A5%E7%94%A8-Phong%EF%BC%9F"><span class="toc-number">1.7.2.</span> <span class="toc-text">为什么不直接用 Phong？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E5%8F%AF%E7%BB%A7%E7%BB%AD%E4%BC%98%E5%8C%96%E7%9A%84%E6%96%B9%E5%90%91"><span class="toc-number">1.7.3.</span> <span class="toc-text">可继续优化的方向</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#%E4%B8%8E%E6%9C%AC%E7%B3%BB%E5%88%97%E5%85%B6%E4%BB%96%E6%96%87%E7%AB%A0%E7%9A%84%E5%85%B3%E8%81%94"><span class="toc-number">1.7.4.</span> <span class="toc-text">与本系列其他文章的关联</span></a></li></ol></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/12/05/daily-coding-gouraud-shading-2026-12-05/" title="每日编程实践: Gouraud 着色 (逐顶点插值光照)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: Gouraud 着色 (逐顶点插值光照)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/12/05/daily-coding-gouraud-shading-2026-12-05/" title="每日编程实践: Gouraud 着色 (逐顶点插值光照)">每日编程实践: Gouraud 着色 (逐顶点插值光照)</a><time datetime="2026-12-04T22:10:00.000Z" title="发表于 2026-12-05 06:10:00">2026-12-05</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/12/04/daily-coding-poisson-disk-sampling-2026-12-04/" title="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-04-poisson-disk-sampling/poisson_disk_output.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/12/04/daily-coding-poisson-disk-sampling-2026-12-04/" title="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)">每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)</a><time datetime="2026-12-03T21:45:00.000Z" title="发表于 2026-12-04 05:45:00">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/11/28/daily-coding-view-frustum-culling-2026-11-28/" title="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/11/11-27-ordered-dithering-bayer/cover.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/11/28/daily-coding-view-frustum-culling-2026-11-28/" title="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)">每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)</a><time datetime="2026-11-27T22:15:00.000Z" title="发表于 2026-11-28 06:15:00">2026-11-28</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/11/27/daily-coding-ordered-dithering-bayer-2026-11-27/" title="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/11/11-27-ordered-dithering-bayer/cover.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/11/27/daily-coding-ordered-dithering-bayer-2026-11-27/" title="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术">每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术</a><time datetime="2026-11-26T22:10:00.000Z" title="发表于 2026-11-27 06:10:00">2026-11-27</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/11/26/daily-coding-voronoi-diagram-2026-11-26/" title="每日编程实践: Voronoi 图构建 (Fortune 扫描线 + Delaunay 对偶)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/11/11-26-voronoi-fortune/voronoi_cover.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: Voronoi 图构建 (Fortune 扫描线 + Delaunay 对偶)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/11/26/daily-coding-voronoi-diagram-2026-11-26/" title="每日编程实践: Voronoi 图构建 (Fortune 扫描线 + Delaunay 对偶)">每日编程实践: Voronoi 图构建 (Fortune 扫描线 + Delaunay 对偶)</a><time datetime="2026-11-25T22:05:00.000Z" title="发表于 2026-11-26 06:05:00">2026-11-26</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Chiuhou</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.1</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.5.4</a></span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/chiuhou-tech-blog/js/utils.js?v=5.5.4"></script><script src="/chiuhou-tech-blog/js/main.js?v=5.5.4"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
