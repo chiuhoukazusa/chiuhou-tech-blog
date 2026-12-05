@@ -1,0 +1,439 @@
+<!DOCTYPE html><html lang="zh-CN" data-theme="light"><head><meta charset="UTF-8"><meta http-equiv="X-UA-Compatible" content="IE=edge"><meta name="viewport" content="width=device-width, initial-scale=1.0,viewport-fit=cover"><title>每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes) | Chiuhou 技术博客</title><meta name="author" content="Chiuhou"><meta name="copyright" content="Chiuhou"><meta name="format-detection" content="telephone=no"><meta name="theme-color" content="#ffffff"><meta name="description" content="Stable Fluids 稳定流体烟雾模拟（欧拉网格 Navier-Stokes）日拱一卒，功不唐捐。 这是每日编程实践系列又一篇关于流体模拟的文章。如果说我在 03-09 和 04-09 做过的 SPH 是”粒子视角”的流体，那么今天的主角——Stable Fluids（稳定流体）——则站在一个完全不同的视角：欧拉网格。 这是一篇很特别的文章，因为它触及了图形学里最优雅、也最”反直觉”的一套思">
+<meta property="og:type" content="article">
+<meta property="og:title" content="每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)">
+<meta property="og:url" content="https://chiuhoukazusa.github.io/2026/12/06/daily-coding-stable-fluids-2026-12-06/index.html">
+<meta property="og:site_name" content="Chiuhou 技术博客">
+<meta property="og:description" content="Stable Fluids 稳定流体烟雾模拟（欧拉网格 Navier-Stokes）日拱一卒，功不唐捐。 这是每日编程实践系列又一篇关于流体模拟的文章。如果说我在 03-09 和 04-09 做过的 SPH 是”粒子视角”的流体，那么今天的主角——Stable Fluids（稳定流体）——则站在一个完全不同的视角：欧拉网格。 这是一篇很特别的文章，因为它触及了图形学里最优雅、也最”反直觉”的一套思">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:image" content="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png">
+<meta property="article:published_time" content="2026-12-05T22:10:00.000Z">
+<meta property="article:modified_time" content="2026-12-05T21:35:24.198Z">
+<meta property="article:author" content="Chiuhou">
+<meta property="article:tag" content="C++">
+<meta property="article:tag" content="图形学">
+<meta property="article:tag" content="每日一练">
+<meta property="article:tag" content="流体">
+<meta property="article:tag" content="物理模拟">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png"><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": "每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)",
+  "url": "https://chiuhoukazusa.github.io/2026/12/06/daily-coding-stable-fluids-2026-12-06/",
+  "image": "https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png",
+  "datePublished": "2026-12-05T22:10:00.000Z",
+  "dateModified": "2026-12-05T21:35:24.198Z",
+  "author": [
+    {
+      "@type": "Person",
+      "name": "Chiuhou",
+      "url": "https://chiuhoukazusa.github.io"
+    }
+  ]
+}</script><link rel="shortcut icon" href="/chiuhou-tech-blog/images/favicon.png"><link rel="canonical" href="https://chiuhoukazusa.github.io/2026/12/06/daily-coding-stable-fluids-2026-12-06/index.html"><link rel="preconnect" href="//cdn.jsdelivr.net"/><link rel="preconnect" href="//busuanzi.ibruce.info"/><link rel="stylesheet" href="/chiuhou-tech-blog/css/index.css?v=5.5.4"><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.1.0/css/all.min.css"><script>
+    (() => {
+      
+    const saveToLocal = {
+      set: (key, value, ttl) => {
+        if (!ttl) return
+        const expiry = Date.now() + ttl * 86400000
+        localStorage.setItem(key, JSON.stringify({ value, expiry }))
+      },
+      get: key => {
+        const itemStr = localStorage.getItem(key)
+        if (!itemStr) return undefined
+        const { value, expiry } = JSON.parse(itemStr)
+        if (Date.now() > expiry) {
+          localStorage.removeItem(key)
+          return undefined
+        }
+        return value
+      }
+    }
+
+    window.btf = {
+      saveToLocal,
+      getScript: (url, attr = {}) => new Promise((resolve, reject) => {
+        const script = document.createElement('script')
+        script.src = url
+        script.async = true
+        Object.entries(attr).forEach(([key, val]) => script.setAttribute(key, val))
+        script.onload = script.onreadystatechange = () => {
+          if (!script.readyState || /loaded|complete/.test(script.readyState)) resolve()
+        }
+        script.onerror = reject
+        document.head.appendChild(script)
+      }),
+      getCSS: (url, id) => new Promise((resolve, reject) => {
+        const link = document.createElement('link')
+        link.rel = 'stylesheet'
+        link.href = url
+        if (id) link.id = id
+        link.onload = link.onreadystatechange = () => {
+          if (!link.readyState || /loaded|complete/.test(link.readyState)) resolve()
+        }
+        link.onerror = reject
+        document.head.appendChild(link)
+      }),
+      addGlobalFn: (key, fn, name = false, parent = window) => {
+        if (!false && key.startsWith('pjax')) return
+        const globalFn = parent.globalFn || {}
+        globalFn[key] = globalFn[key] || {}
+        globalFn[key][name || Object.keys(globalFn[key]).length] = fn
+        parent.globalFn = globalFn
+      }
+    }
+  
+      
+      const activateDarkMode = () => {
+        document.documentElement.setAttribute('data-theme', 'dark')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0d0d0d')
+        }
+      }
+      const activateLightMode = () => {
+        document.documentElement.setAttribute('data-theme', 'light')
+        if (document.querySelector('meta[name="theme-color"]') !== null) {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff')
+        }
+      }
+
+      btf.activateDarkMode = activateDarkMode
+      btf.activateLightMode = activateLightMode
+
+      const theme = saveToLocal.get('theme')
+    
+          theme === 'dark' ? activateDarkMode() : theme === 'light' ? activateLightMode() : null
+        
+      
+      const asideStatus = saveToLocal.get('aside-status')
+      if (asideStatus !== undefined) {
+        document.documentElement.classList.toggle('hide-aside', asideStatus === 'hide')
+      }
+    
+      
+    const detectApple = () => {
+      if (/iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('apple')
+      }
+    }
+    detectApple()
+  
+    })()
+  </script><script>const GLOBAL_CONFIG = {
+  root: '/chiuhou-tech-blog/',
+  algolia: undefined,
+  localSearch: undefined,
+  translate: undefined,
+  highlight: {"plugin":"highlight.js","highlightCopy":true,"highlightLang":true,"highlightHeightLimit":false,"highlightFullpage":false,"highlightMacStyle":false},
+  copy: {
+    success: '复制成功',
+    error: '复制失败',
+    noSupport: '浏览器不支持'
+  },
+  relativeDate: {
+    homepage: false,
+    post: false
+  },
+  runtime: '',
+  dateSuffix: {
+    just: '刚刚',
+    min: '分钟前',
+    hour: '小时前',
+    day: '天前',
+    month: '个月前'
+  },
+  copyright: undefined,
+  lightbox: 'null',
+  Snackbar: undefined,
+  infinitegrid: {
+    js: 'https://cdn.jsdelivr.net/npm/@egjs/infinitegrid@4.13.0/dist/infinitegrid.min.js',
+    buttonText: '加载更多'
+  },
+  isPhotoFigcaption: false,
+  islazyloadPlugin: false,
+  isAnchor: false,
+  percent: {
+    toc: true,
+    rightside: false,
+  },
+  autoDarkmode: false
+}</script><script id="config-diff">var GLOBAL_CONFIG_SITE = {
+  title: '每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)',
+  isHighlightShrink: false,
+  isToc: true,
+  pageType: 'post'
+}</script><meta name="generator" content="Hexo 8.1.1"></head><body><div class="post" id="body-wrap"><header class="post-bg" id="page-header" style="background-image: url(https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png);"><nav id="nav"><span id="blog-info"><a class="nav-site-title" href="/chiuhou-tech-blog/"><span class="site-name">Chiuhou 技术博客</span></a><a class="nav-page-title" href="/chiuhou-tech-blog/"><span class="site-name">每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)</span><span class="site-name"><i class="fa-solid fa-circle-arrow-left"></i><span>  返回首页</span></span></a></span><div id="menus"></div></nav><div id="post-info"><h1 class="post-title">每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)</h1><div id="post-meta"><div class="meta-firstline"><span class="post-meta-date"><i class="far fa-calendar-alt fa-fw post-meta-icon"></i><span class="post-meta-label">发表于</span><time class="post-meta-date-created" datetime="2026-12-05T22:10:00.000Z" title="发表于 2026-12-06 06:10:00">2026-12-06</time><span class="post-meta-separator">|</span><i class="fas fa-history fa-fw post-meta-icon"></i><span class="post-meta-label">更新于</span><time class="post-meta-date-updated" datetime="2026-12-05T21:35:24.198Z" title="更新于 2026-12-06 05:35:24">2026-12-06</time></span><span class="post-meta-categories"><span class="post-meta-separator">|</span><i class="fas fa-inbox fa-fw post-meta-icon"></i><a class="post-meta-categories" href="/chiuhou-tech-blog/categories/%E7%BC%96%E7%A8%8B%E5%AE%9E%E8%B7%B5/">编程实践</a></span></div><div class="meta-secondline"><span class="post-meta-separator">|</span><span class="post-meta-pv-cv" id="" data-flag-title=""><i class="far fa-eye fa-fw post-meta-icon"></i><span class="post-meta-label">浏览量:</span><span id="busuanzi_value_page_pv"><i class="fa-solid fa-spinner fa-spin"></i></span></span></div></div></div></header><main class="layout" id="content-inner"><div id="post"><article class="container post-content" id="article-container"><h1 id="Stable-Fluids-稳定流体烟雾模拟（欧拉网格-Navier-Stokes）"><a href="#Stable-Fluids-稳定流体烟雾模拟（欧拉网格-Navier-Stokes）" class="headerlink" title="Stable Fluids 稳定流体烟雾模拟（欧拉网格 Navier-Stokes）"></a>Stable Fluids 稳定流体烟雾模拟（欧拉网格 Navier-Stokes）</h1><p><strong>日拱一卒，功不唐捐。</strong> 这是每日编程实践系列又一篇关于<strong>流体模拟</strong>的文章。如果说我在 03-09 和 04-09 做过的 SPH 是”粒子视角”的流体，那么今天的主角——<strong>Stable Fluids（稳定流体）</strong>——则站在一个完全不同的视角：<strong>欧拉网格</strong>。</p>
+<p>这是一篇很特别的文章，因为它触及了图形学里最优雅、也最”反直觉”的一套思想：用<strong>半拉格朗日平流</strong>把”本不稳定的显式求解”变成”无条件稳定”；用<strong>压力投影</strong>把”任意速度场”硬生生纠回”不可压缩”的物理现实。而这一切，只需要在一个 96×96 的小网格上、用不到 200 行 C++ 就能完整实现。</p>
+<p>本文会完整复现 Jos Stam 1999 年论文 <em>Stable Fluids</em> 的核心算法，并给出<strong>量化验证</strong>——质量守恒、散度约束、稳定性边界，绝不是”眼睛看起来对”。</p>
+<p><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png" alt="封面：烟雾时序演化"></p>
+<hr>
+<h2 id="①-背景与动机"><a href="#①-背景与动机" class="headerlink" title="① 背景与动机"></a>① 背景与动机</h2><h3 id="1-1-为什么需要”稳定”的流体求解器？"><a href="#1-1-为什么需要”稳定”的流体求解器？" class="headerlink" title="1.1 为什么需要”稳定”的流体求解器？"></a>1.1 为什么需要”稳定”的流体求解器？</h3><p>在计算机图形学里，模拟流体有两条截然不同的路线：</p>
+<ul>
+<li><strong>拉格朗日法（Lagrangian）</strong>：跟踪每一个流体微粒。SPH（光滑粒子流体动力学）是典型代表，用粒子云去近似连续的流场。优点是没有网格、边界自由；缺点是粒子之间需要邻域搜索、不可压缩性难以严格保证。</li>
+<li><strong>欧拉法（Eulerian）</strong>：固定一张网格，跟踪”每个格子里的物理量如何随时间变化”。Stable Fluids 属于这一支。优点是网格规整、邻域关系固定、便于做压力求解；缺点是边界要特殊处理、平流要小心别发散。</li>
+</ul>
+<p>游戏引擎和电影工业里，欧拉网格法其实无处不在。<strong>Maya &#x2F; Houdini 的 Pyro 烟雾、Blender 的 Mantaflow、以及游戏里的体积雾&#x2F;火</strong>，底层几乎都是”网格 + 平流 + 压力投影”这套骨架。Unreal 和 Unity 的实时体积流体会做各种近似，但骨子里仍是 Stam 那篇论文的框架。</p>
+<h3 id="1-2-没有-Stable-Fluids-之前，世界是什么样的？"><a href="#1-2-没有-Stable-Fluids-之前，世界是什么样的？" class="headerlink" title="1.2 没有 Stable Fluids 之前，世界是什么样的？"></a>1.2 没有 Stable Fluids 之前，世界是什么样的？</h3><p>在 Stam 之前，人们用<strong>显式欧拉</strong>方法直接离散 Navier-Stokes 方程。显式方法有一个致命的约束：<strong>CFL 条件</strong>（Courant–Friedrichs–Lewy）。为了让数值解不发散，时间步长 <code>dt</code> 必须满足：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">u * dt / dx  ≤  C   （C 是常数，一般 1 左右）</span><br></pre></td></tr></table></figure>
+
+<p>翻译成人话：<strong>流得越快，格子越细，时间步就得越小</strong>。一旦速度稍微大一点，整个求解器就会”爆炸”——速度场里出现 <code>NaN</code>、无穷大，渲染出来的是一团乱码。</p>
+<p>这导致早期的流体模拟要么慢得离谱（步长被压到极小时），要么根本没法用于实时或交互场景。</p>
+<h3 id="1-3-Stam-的贡献"><a href="#1-3-Stam-的贡献" class="headerlink" title="1.3 Stam 的贡献"></a>1.3 Stam 的贡献</h3><p>Jos Stam 在 1999 年的 SIGGRAPH 论文 <em>Stable Fluids</em> 里提出的方案，用一个巧妙的技巧绕开了 CFL 限制：</p>
+<blockquote>
+<p><strong>用半拉格朗日平流（semi-Lagrangian advection）替代显式向前欧拉，使平流无条件稳定。</strong></p>
+</blockquote>
+<p>“无条件稳定”意味着：<strong>不管速度多大、时间步多长，数值解都不会发散</strong>。虽然这会引入一点数值耗散（烟雾会微微”变糊”），但换来的是稳定性和速度——这对游戏和实时预览来说，是绝对划算的交易。</p>
+<p>这正是我选择今天做 Stable Fluids 的原因：它和之前做过的 SPH（粒子法）在<strong>世界观、数据结构、核心困难</strong>上完全不同，是理解”欧拉网格流体”这一整条技术路线的起点。</p>
+<hr>
+<h2 id="②-核心原理"><a href="#②-核心原理" class="headerlink" title="② 核心原理"></a>② 核心原理</h2><p>不可压缩流体的运动由 <strong>Navier-Stokes 方程</strong>描述。这里不写完整的张量形式，而是拆成”速度场演化”和”密度场演化”两块来理解。</p>
+<h3 id="2-1-物理量的含义"><a href="#2-1-物理量的含义" class="headerlink" title="2.1 物理量的含义"></a>2.1 物理量的含义</h3><p>先厘清我们追踪的两个场：</p>
+<ul>
+<li><strong>速度场 <code>(u, v)</code></strong>：网格上每个格子记录”流体在这里朝哪个方向、以多快流动”。这是一个矢量场。</li>
+<li><strong>密度场 <code>ρ</code>（代码里是 <code>dens</code>）</strong>：网格上每个格子记录”这里有多少烟雾”。这是一个标量场。烟雾本身是被动标量（passive scalar）——它被速度场”搬运”，但不反过来影响速度场。</li>
+</ul>
+<p>这个”被动标量被速度场搬运”的设定，正是烟雾、墨水、染色剂这些效果的本质。</p>
+<h3 id="2-2-动量方程：为什么要分解成四步"><a href="#2-2-动量方程：为什么要分解成四步" class="headerlink" title="2.2 动量方程：为什么要分解成四步"></a>2.2 动量方程：为什么要分解成四步</h3><p>完整的速度场演化方程为：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br></pre></td><td class="code"><pre><span class="line">∂u/∂t = -(u·∇)u  +  ν∇²u  -  ∇p/ρ  +  F</span><br><span class="line">        [平流]     [粘性]   [压力]   [外力]</span><br></pre></td></tr></table></figure>
+
+<p>这个方程一次性求解非常困难，因为它是<strong>非线性的</strong>（那个 <code>(u·∇)u</code> 项）。Stam 的思路是<strong>算子分裂（operator splitting）</strong>：把右边四项拆开，一步一步地解，每一步都只处理一个简单问题。这就是为什么代码里速度场要经历”加力 → 扩散 → 投影 → 平流 → 投影”五步。</p>
+<h4 id="步骤-A：加外力（Add-Force）"><a href="#步骤-A：加外力（Add-Force）" class="headerlink" title="步骤 A：加外力（Add Force）"></a>步骤 A：加外力（Add Force）</h4><p>最简单的部分。把用户注入的力（比如气泡上升的浮力）直接加到速度场上：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">u_new = u + dt * F</span><br></pre></td></tr></table></figure>
+
+<p>直觉：这一步就是”往流场里踹一脚”，让某个区域的流体获得初速度。</p>
+<h4 id="步骤-B：粘性扩散（Diffusion）"><a href="#步骤-B：粘性扩散（Diffusion）" class="headerlink" title="步骤 B：粘性扩散（Diffusion）"></a>步骤 B：粘性扩散（Diffusion）</h4><p>粘性项 <code>ν∇²u</code> 是一个扩散过程：速度会在空间上”抹平”，高速度区域会把动量扩散到相邻的低速度区域。离散化后，这一步要解一个<strong>隐式方程</strong>：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">(I - ν·dt·∇²) u_new = u_old</span><br></pre></td></tr></table></figure>
+
+<p>直觉：隐式求解（而不是显式 <code>u_new = u + ν·dt·∇²u</code>）是保证数值稳定的关键——显式扩散同样受 CFL 条件的折磨，而隐式扩散怎么都不会发散。代价是要解一个线性方程组，用 <strong>Jacobi&#x2F;Gauss-Seidel 迭代</strong>来近似。</p>
+<h4 id="步骤-C：压力投影（Projection）——-整个算法的灵魂"><a href="#步骤-C：压力投影（Projection）——-整个算法的灵魂" class="headerlink" title="步骤 C：压力投影（Projection）—— 整个算法的灵魂"></a>步骤 C：压力投影（Projection）—— 整个算法的灵魂</h4><p>这是 Stable Fluids 最关键、也最精妙的一步。Navier-Stokes 方程可以分为两部分：一个是”可平流的速度变化”，一个是”压力项”。Helmholtz 分解定理告诉我们：<strong>任何矢量场都可以唯一地分解成一个无散场（divergence-free）加上一个梯度场</strong>。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">u = u_divergence_free  +  ∇p</span><br></pre></td></tr></table></figure>
+
+<p>对于<strong>不可压缩流体</strong>，物理要求速度场必须无散（<code>∇·u = 0</code>）——因为不可压缩意味着”流入任意小体积的流体必须等于流出的”，否则体积就会膨胀或收缩。所以投影这一步要做的，就是把当前（可能有散度的）速度场里的”梯度分量”减掉，只留下无散部分。</p>
+<p>具体做法分两步：</p>
+<ol>
+<li><strong>求解压力</strong>：解一个 Poisson 方程 <code>∇²p = ∇·u</code>。这个方程的物理含义是：速度场的散度（哪里在”膨胀”）会产生一个压力场，把流体”推”回平衡。</li>
+<li><strong>减去压力梯度</strong>：<code>u_new = u - ∇p</code>。减掉这一步后，新的速度场就满足了 <code>∇·u = 0</code>。</li>
+</ol>
+<p>直觉解释：想象把一团流体挤进一个密封的盒子。速度场”想”往里涌（有负散度，”收缩”），但不可压缩约束不允许。压力投影就像在盒子里安了一根弹簧——凡是”挤压”或”拉伸”的动量，都会被压力的梯度抵消掉，最后剩下的只有”旋转”和”平移”这些不改变体积的运动。这就是为什么烟雾会自然地卷成旋涡、而不是缩成一团。</p>
+<h4 id="步骤-D：平流（Advection）——-半拉格朗日的魔力"><a href="#步骤-D：平流（Advection）——-半拉格朗日的魔力" class="headerlink" title="步骤 D：平流（Advection）—— 半拉格朗日的魔力"></a>步骤 D：平流（Advection）—— 半拉格朗日的魔力</h4><p>平流项 <code>-(u·∇)u</code> 描述的是”流体带着自己的属性一起走”。最朴素的做法是显式欧拉：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">u_new(x) = u(x - dt·u(x))</span><br></pre></td></tr></table></figure>
+
+<p>但这个 <code>x - dt·u(x)</code> 会带来 CFL 不稳定性。半拉格朗日法的关键洞察是<strong>换个角度看问题</strong>：</p>
+<blockquote>
+<p>与其问”格子 x 里的流体下一步去哪里”，不如问”下一步会流到格子 x 的流体，是从哪里来的”。</p>
+</blockquote>
+<p>所以算法是<strong>逆着速度场回溯</strong>：从格子 x 出发，往上一步的方向走 <code>dt</code> 时间，找到”源点” <code>x - dt·u(x)</code>，然后用双线性插值取出那个位置的旧值，赋给当前的 x。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">u_new(x) = 插值( u_old, x - dt·u(x) )</span><br></pre></td></tr></table></figure>
+
+<p>直觉：这就像一个”寻根问祖”的过程。每一帧结束时，格子 x 里的烟，其实是前一帧位于上游某处的烟被风刮过来的。沿着风的反方向走回去，找到烟的老家，把它”接”过来。因为插值永远落在旧值的范围内（插值结果不会超过周围值的最大&#x2F;最小值），所以<strong>数值永远不会发散</strong>——这就是”无条件稳定”的来源。</p>
+<p>代价是插值带来的<strong>数值耗散</strong>：尖锐的细节会被抹平。这会在后面用”旋度约束”来补救。</p>
+<h3 id="2-3-旋度约束（Vorticity-Confinement）"><a href="#2-3-旋度约束（Vorticity-Confinement）" class="headerlink" title="2.3 旋度约束（Vorticity Confinement）"></a>2.3 旋度约束（Vorticity Confinement）</h3><p>半拉格朗日平流的耗散会让涡旋消失、烟雾变得死气沉沉。旋度约束是一个”作弊”手段：它检测哪里有旋度（涡旋），然后人为地往那个地方<strong>注入一点旋转力</strong>，把被耗散掉的涡旋”补”回来。</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line">ω = ∇×u                     （旋度，涡旋强度）</span><br><span class="line">N = ∇|ω| / |∇|ω||           （指向旋度增强方向的单位向量）</span><br><span class="line">F_confine = ε · (N × ω)     （施加一个垂直于旋度方向的力）</span><br></pre></td></tr></table></figure>
+
+<p>直觉：旋度就像一个正在旋转的陀螺。数值耗散相当于慢慢让陀螺停转。旋度约束就是”时不时给陀螺抽一鞭子”，让它保持旋转。参数 <code>ε</code>（代码里的 <code>curlStrength</code>）控制这一鞭子的力度，太小则涡旋消失，太大则会产生不自然的能量注入。</p>
+<h3 id="2-4-密度场：被动标量的平流"><a href="#2-4-密度场：被动标量的平流" class="headerlink" title="2.4 密度场：被动标量的平流"></a>2.4 密度场：被动标量的平流</h3><p>烟雾密度 <code>ρ</code> 的演化比速度场简单得多——它没有压力、没有粘性（或者粘性很小），本质就是：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">∂ρ/∂t = -(u·∇)ρ + 扩散 + 源项</span><br></pre></td></tr></table></figure>
+
+<p>所以密度场只需要三个操作：<strong>加源</strong>（烟雾从哪里冒出来）、<strong>扩散</strong>（可选）、<strong>平流</strong>（跟着速度场走）。用同样的半拉格朗日方法来平流，稳定性和速度场一致。</p>
+<hr>
+<h2 id="③-实现架构"><a href="#③-实现架构" class="headerlink" title="③ 实现架构"></a>③ 实现架构</h2><h3 id="3-1-数据结构设计"><a href="#3-1-数据结构设计" class="headerlink" title="3.1 数据结构设计"></a>3.1 数据结构设计</h3><p>整个求解器围绕一张 <code>(N+2) × (N+2)</code> 的网格展开。为什么是 <code>N+2</code> 而不是 <code>N</code>？因为要留出<strong>一圈”幽灵边界”</strong>（ghost boundary）来简化边界条件的处理——边界格子不参与物理计算，只用来”反射”内部的值。</p>
+<p>核心数据结构是几个一维 <code>vector&lt;double&gt;</code>：</p>
+<table>
+<thead>
+<tr>
+<th>变量</th>
+<th>含义</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>u[N²]</code></td>
+<td>速度 x 分量</td>
+<td>当前状态</td>
+</tr>
+<tr>
+<td><code>v[N²]</code></td>
+<td>速度 y 分量</td>
+<td>当前状态</td>
+</tr>
+<tr>
+<td><code>uPrev</code>, <code>vPrev</code></td>
+<td>速度的”上一时刻”</td>
+<td>平流&#x2F;扩散的源</td>
+</tr>
+<tr>
+<td><code>dens[N²]</code></td>
+<td>烟雾密度</td>
+<td>当前状态</td>
+</tr>
+<tr>
+<td><code>densPrev[N²]</code></td>
+<td>密度的”上一时刻”</td>
+<td>平流源</td>
+</tr>
+<tr>
+<td><code>densSrc[N²]</code></td>
+<td>密度源（注入项）</td>
+<td>一次性消耗</td>
+</tr>
+</tbody></table>
+<p>这里有个<strong>很关键的工程细节</strong>：为什么用一维数组而不是二维数组？</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="keyword">inline</span> <span class="type">int</span> <span class="title">IX</span><span class="params">(<span class="type">int</span> i, <span class="type">int</span> j)</span> </span>&#123; <span class="keyword">return</span> i + (N + <span class="number">2</span>) * j; &#125;</span><br></pre></td></tr></table></figure>
+
+<p>二维格子 <code>(i, j)</code> 被线性化成一维下标 <code>i + (N+2)*j</code>。这样做的好处是：内存连续，缓存友好，而且能方便地复用 <code>addSource</code>、<code>linSolve</code>、<code>advect</code> 这些通用函数来处理不同场（u、v、dens 用同一套代码）。整体用 <code>(N+2)^2</code> 而不是 <code>N×N</code> 的内存，避免了边界访问时的越界判断。</p>
+<h3 id="3-2-数据流总览"><a href="#3-2-数据流总览" class="headerlink" title="3.2 数据流总览"></a>3.2 数据流总览</h3><p>每个时间步（<code>dt = 0.05</code>），主循环执行：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">1. 注入源：source → densSrc, vPrev（气泡上升的力）</span><br><span class="line">2. velStep()：速度场演化（加力→扩散→投影→平流→投影）</span><br><span class="line">3. vorticityConfinement()：旋度约束</span><br><span class="line">4. densStep()：密度场演化（加源→扩散→平流）</span><br><span class="line">5. 量化测量：质量、最大速度、散度</span><br></pre></td></tr></table></figure>
+
+<p>速度场和密度场是<strong>解耦</strong>的——速度场先演化，然后用演化好的速度去平流密度。这正是”被动标量”的体现：烟被风刮，但烟不影响风。</p>
+<h3 id="3-3-速度场五步（velStep）"><a href="#3-3-速度场五步（velStep）" class="headerlink" title="3.3 速度场五步（velStep）"></a>3.3 速度场五步（velStep）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">velStep</span><span class="params">()</span> </span>&#123;</span><br><span class="line">    <span class="built_in">addSource</span>(u, uPrev);  <span class="built_in">addSource</span>(v, vPrev);   <span class="comment">// ① 加力</span></span><br><span class="line">    <span class="built_in">swap</span>(u, uPrev); <span class="built_in">swap</span>(v, vPrev);               <span class="comment">// 准备扩散</span></span><br><span class="line">    <span class="built_in">diffuse</span>(<span class="number">1</span>, u, uPrev, visc);                   <span class="comment">// ② 扩散（boundary type 1）</span></span><br><span class="line">    <span class="built_in">diffuse</span>(<span class="number">2</span>, v, vPrev, visc);                   <span class="comment">//    （boundary type 2）</span></span><br><span class="line">    <span class="built_in">project</span>(u, v, uPrev, vPrev);                  <span class="comment">// ③ 投影（强制无散）</span></span><br><span class="line">    <span class="built_in">swap</span>(u, uPrev); <span class="built_in">swap</span>(v, vPrev);               <span class="comment">// 准备平流</span></span><br><span class="line">    <span class="built_in">advect</span>(<span class="number">1</span>, u, uPrev, uPrev, vPrev);            <span class="comment">// ④ 平流 u（用旧速度场）</span></span><br><span class="line">    <span class="built_in">advect</span>(<span class="number">2</span>, v, vPrev, uPrev, vPrev);            <span class="comment">//    平流 v</span></span><br><span class="line">    <span class="built_in">project</span>(u, v, uPrev, vPrev);                  <span class="comment">// ⑤ 投影（再压一次）</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>注意<strong>投影被执行了两次</strong>：一次在扩散之后，一次在平流之后。原因是扩散和平流都会破坏无散性（尤其是平流，它会把散度”搬运”到别处），所以每一步之后都要用投影把速度场重新拉回不可压缩。</p>
+<h3 id="3-4-为什么-uPrev-vPrev-反复-swap？"><a href="#3-4-为什么-uPrev-vPrev-反复-swap？" class="headerlink" title="3.4 为什么 uPrev&#x2F;vPrev 反复 swap？"></a>3.4 为什么 <code>uPrev</code>&#x2F;<code>vPrev</code> 反复 swap？</h3><p>这是 Stam 框架里最容易看晕的地方。<code>uPrev</code> 同时扮演两个角色：”上一时刻的状态”（平流的源）和”中间工作区”（线性求解时的临时数组）。通过 <code>swap</code> 而不是拷贝，避免了大量内存搬移，保持 O(1) 的开销。理解这个模式的关键是：<strong>swap 只是交换两个数组的”指针”，不移动任何数据</strong>。</p>
+<hr>
+<h2 id="④-关键代码解析"><a href="#④-关键代码解析" class="headerlink" title="④ 关键代码解析"></a>④ 关键代码解析</h2><h3 id="4-1-加源与源管理"><a href="#4-1-加源与源管理" class="headerlink" title="4.1 加源与源管理"></a>4.1 加源与源管理</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">addSource</span><span class="params">(vector&lt;<span class="type">double</span>&gt;&amp; x, <span class="type">const</span> vector&lt;<span class="type">double</span>&gt;&amp; s)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">size_t</span> i = <span class="number">0</span>; i &lt; x.<span class="built_in">size</span>(); i++) x[i] += dt * s[i];</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><code>x += dt * s</code>，乘以 <code>dt</code> 是把”每秒注入量”换算成”这个时间步注入的量”。而源的注入是<strong>一次性</strong>的——所以 <code>densStep</code> 里用完 <code>densSrc</code> 后立即清零：</p>
+<figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">densStep</span><span class="params">()</span> </span>&#123;</span><br><span class="line">    <span class="built_in">addSource</span>(dens, densSrc);   <span class="comment">// 注入密度源</span></span><br><span class="line">    <span class="built_in">fill</span>(densSrc.<span class="built_in">begin</span>(), densSrc.<span class="built_in">end</span>(), <span class="number">0.0</span>);  <span class="comment">// 源是一次性的，用完即弃</span></span><br><span class="line">    <span class="built_in">swap</span>(dens, densPrev);</span><br><span class="line">    <span class="built_in">diffuse</span>(<span class="number">0</span>, dens, densPrev, rhoDiss);</span><br><span class="line">    <span class="built_in">swap</span>(dens, densPrev);</span><br><span class="line">    <span class="built_in">advect</span>(<span class="number">0</span>, dens, densPrev, u, v);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<blockquote>
+<p><strong>这里踩过一个坑</strong>（详见第五节）：最初把 <code>densSrc</code> 当成了持续累加的源，导致质量爆炸到 7×10²⁰。核心理念是：<strong>源是”这一帧注入的东西”，不是”从今往后持续涌入的东西”</strong>。用完必须清零。</p>
+</blockquote>
+<h3 id="4-2-边界条件（setBoundary）"><a href="#4-2-边界条件（setBoundary）" class="headerlink" title="4.2 边界条件（setBoundary）"></a>4.2 边界条件（setBoundary）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">setBoundary</span><span class="params">(<span class="type">int</span> b, vector&lt;<span class="type">double</span>&gt;&amp; x)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">1</span>; i &lt;= N; i++) &#123;</span><br><span class="line">        x[<span class="built_in">IX</span>(<span class="number">0</span>, i)]     = b == <span class="number">1</span> ? -x[<span class="built_in">IX</span>(<span class="number">1</span>, i)] : x[<span class="built_in">IX</span>(<span class="number">1</span>, i)];   <span class="comment">// 左墙</span></span><br><span class="line">        x[<span class="built_in">IX</span>(N + <span class="number">1</span>, i)] = b == <span class="number">1</span> ? -x[<span class="built_in">IX</span>(N, i)] : x[<span class="built_in">IX</span>(N, i)];   <span class="comment">// 右墙</span></span><br><span class="line">        x[<span class="built_in">IX</span>(i, <span class="number">0</span>)]     = b == <span class="number">2</span> ? -x[<span class="built_in">IX</span>(i, <span class="number">1</span>)] : x[<span class="built_in">IX</span>(i, <span class="number">1</span>)];   <span class="comment">// 下墙</span></span><br><span class="line">        x[<span class="built_in">IX</span>(i, N + <span class="number">1</span>)] = b == <span class="number">2</span> ? -x[<span class="built_in">IX</span>(i, N)] : x[<span class="built_in">IX</span>(i, N)];   <span class="comment">// 上墙</span></span><br><span class="line">    &#125;</span><br><span class="line">    <span class="comment">// 四角取平均</span></span><br><span class="line">    x[<span class="built_in">IX</span>(<span class="number">0</span>, <span class="number">0</span>)] = <span class="number">0.5</span> * (x[<span class="built_in">IX</span>(<span class="number">1</span>, <span class="number">0</span>)] + x[<span class="built_in">IX</span>(<span class="number">0</span>, <span class="number">1</span>)]);</span><br><span class="line">    <span class="comment">// ... 其余三个角同理</span></span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这里 <code>b</code> 参数的含义很微妙：</p>
+<ul>
+<li><code>b == 0</code>：标量场（密度、压力、散度），边界直接复制内部值（Neumann 边界，导数&#x3D;0）。</li>
+<li><code>b == 1</code>：处理速度 <strong>u</strong>（x 分量），左右墙取<strong>负值</strong>（<code>-x</code>）。</li>
+<li><code>b == 2</code>：处理速度 <strong>v</strong>（y 分量），上下墙取<strong>负值</strong>。</li>
+</ul>
+<p>为什么墙上的速度分量要去负号？这是**无滑移边界（no-slip）**的离散化：流体在墙上不能穿透（法向速度为 0），同时墙会拖慢贴墙的流体（切向速度反向）。取负号实际上是在”镜像”内部速度，使得插值后的速度在墙上恰好抵消。</p>
+<blockquote>
+<p>理解要点：<code>b</code> 告诉函数”这个场是速度还是标量，是 x 分量还是 y 分量”，因为它们的边界处理逻辑不同。这是最常见的犯错点——给 u 用了 b&#x3D;2，就会得到上下颠倒的物理。</p>
+</blockquote>
+<h3 id="4-3-线性求解（linSolve）——-Jacobi-迭代"><a href="#4-3-线性求解（linSolve）——-Jacobi-迭代" class="headerlink" title="4.3 线性求解（linSolve）—— Jacobi 迭代"></a>4.3 线性求解（linSolve）—— Jacobi 迭代</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">linSolve</span><span class="params">(<span class="type">int</span> b, vector&lt;<span class="type">double</span>&gt;&amp; x, <span class="type">const</span> vector&lt;<span class="type">double</span>&gt;&amp; x0,</span></span></span><br><span class="line"><span class="params"><span class="function">                     <span class="type">double</span> a, <span class="type">double</span> c)</span> </span>&#123;</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> k = <span class="number">0</span>; k &lt; <span class="number">20</span>; k++) &#123;</span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">1</span>; i &lt;= N; i++) &#123;</span><br><span class="line">            <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">1</span>; j &lt;= N; j++) &#123;</span><br><span class="line">                x[<span class="built_in">IX</span>(i, j)] = (x0[<span class="built_in">IX</span>(i, j)] +</span><br><span class="line">                               a * (x[<span class="built_in">IX</span>(i - <span class="number">1</span>, j)] + x[<span class="built_in">IX</span>(i + <span class="number">1</span>, j)] +</span><br><span class="line">                                    x[<span class="built_in">IX</span>(i, j - <span class="number">1</span>)] + x[<span class="built_in">IX</span>(i, j + <span class="number">1</span>)])) / c;</span><br><span class="line">            &#125;</span><br><span class="line">        &#125;</span><br><span class="line">        <span class="built_in">setBoundary</span>(b, x);</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>这是<strong>Gauss-Seidel&#x2F;Jacobi 松弛</strong>的核心。它解的是这样一个线性系统（以扩散为例）：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br></pre></td><td class="code"><pre><span class="line">(1 + 4a)·x(i,j) - a·[x(i-1,j)+x(i+1,j)+x(i,j-1)+x(i,j+1)] = x0(i,j)</span><br></pre></td></tr></table></figure>
+
+<p>其中 <code>a = dt·diff·N²</code>，<code>c = 1 + 4a</code>。这是扩散方程 <code>(I - νΔt∇²)u = u₀</code> 的<strong>隐式离散</strong>。参数 <code>a</code> 里有个 <code>N²</code> 因子，是因为离散拉普拉斯算子的比例缩放。</p>
+<blockquote>
+<p><strong>为什么用隐式而不是显式？</strong> 显式扩散是 <code>x = x0 + a·拉普拉斯(x0)</code>，它要求 <code>a &lt; 1/4</code> 才稳定；而隐式把 <code>x</code> 自己也放到解里，形成 <code>(1+4a)x - a·Σ邻 = x0</code>，对任意 <code>a</code> 都稳定。代价是要迭代求解，20 次迭代对烟雾这种视觉效果足够精确。</p>
+</blockquote>
+<p>每次迭代后都要 <code>setBoundary</code>，因为迭代过程会污染边界值，需要不断把边界”钉回”正确状态。</p>
+<h3 id="4-4-投影（project）——-不可压缩性的实现"><a href="#4-4-投影（project）——-不可压缩性的实现" class="headerlink" title="4.4 投影（project）—— 不可压缩性的实现"></a>4.4 投影（project）—— 不可压缩性的实现</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br><span class="line">22</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">project</span><span class="params">(vector&lt;<span class="type">double</span>&gt;&amp; u, vector&lt;<span class="type">double</span>&gt;&amp; v,</span></span></span><br><span class="line"><span class="params"><span class="function">                    vector&lt;<span class="type">double</span>&gt;&amp; p, vector&lt;<span class="type">double</span>&gt;&amp; div)</span> </span>&#123;</span><br><span class="line">    <span class="comment">// ① 计算散度</span></span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">1</span>; i &lt;= N; i++)</span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">1</span>; j &lt;= N; j++) &#123;</span><br><span class="line">            div[<span class="built_in">IX</span>(i, j)] = <span class="number">-0.5</span> * (u[<span class="built_in">IX</span>(i<span class="number">+1</span>,j)] - u[<span class="built_in">IX</span>(i<span class="number">-1</span>,j)]</span><br><span class="line">                                  + v[<span class="built_in">IX</span>(i,j<span class="number">+1</span>)] - v[<span class="built_in">IX</span>(i,j<span class="number">-1</span>)]) / N;</span><br><span class="line">            p[<span class="built_in">IX</span>(i, j)] = <span class="number">0</span>;</span><br><span class="line">        &#125;</span><br><span class="line">    <span class="built_in">setBoundary</span>(<span class="number">0</span>, div); <span class="built_in">setBoundary</span>(<span class="number">0</span>, p);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// ② 解 Poisson 方程 ∇²p = div</span></span><br><span class="line">    <span class="built_in">linSolve</span>(<span class="number">0</span>, p, div, <span class="number">1</span>, <span class="number">4</span>);</span><br><span class="line"></span><br><span class="line">    <span class="comment">// ③ 减去压力梯度</span></span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">1</span>; i &lt;= N; i++)</span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">1</span>; j &lt;= N; j++) &#123;</span><br><span class="line">            u[<span class="built_in">IX</span>(i, j)] -= <span class="number">0.5</span> * N * (p[<span class="built_in">IX</span>(i<span class="number">+1</span>,j)] - p[<span class="built_in">IX</span>(i<span class="number">-1</span>,j)]);</span><br><span class="line">            v[<span class="built_in">IX</span>(i, j)] -= <span class="number">0.5</span> * N * (p[<span class="built_in">IX</span>(i,j<span class="number">+1</span>)] - p[<span class="built_in">IX</span>(i,j<span class="number">-1</span>)]);</span><br><span class="line">        &#125;</span><br><span class="line">    <span class="built_in">setBoundary</span>(<span class="number">1</span>, u); <span class="built_in">setBoundary</span>(<span class="number">2</span>, v);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>第①步</strong>：用中心差分计算散度 <code>∇·u</code>。离散形式 <code>∇·u ≈ (u_right - u_left + v_top - v_bottom) / (2·dx)</code>，这里 <code>dx = 1/N</code>（网格归一化到 [0,1]）。取负号是因为要解的 Poisson 方程里散度是”源项”。</p>
+<p><strong>第②步</strong>：<code>linSolve(0, p, div, 1, 4)</code> 解的是 <code>∇²p = div</code>。注意这里 <code>a=1, c=4</code>，正好对应 Poisson 方程的离散形式 <code>p(i,j) = (p(i-1,j)+p(i+1,j)+p(i,j-1)+p(i,j+1) - div(i,j)) / 4</code>。</p>
+<p><strong>第③步</strong>：从速度场里减掉压力梯度 <code>∇p</code>。中心差分 <code>∇p ≈ (p_right - p_left)·N/2</code>（乘以 N 是 dx&#x3D;1&#x2F;N 的倒数）。</p>
+<blockquote>
+<p><strong>为什么减掉 <code>∇p</code> 后速度就是无散的？</strong> 因为这样构造出的 <code>u - ∇p</code> 的散度恰好等于 <code>∇·u - ∇²p = ∇·u - div = 0</code>。这就是 Helmholtz 分解的直接体现：把速度场里的”梯度分量”剥离，剩下的就是无散的”旋度分量”。</p>
+</blockquote>
+<h3 id="4-5-半拉格朗日平流（advect）"><a href="#4-5-半拉格朗日平流（advect）" class="headerlink" title="4.5 半拉格朗日平流（advect）"></a>4.5 半拉格朗日平流（advect）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br><span class="line">18</span><br><span class="line">19</span><br><span class="line">20</span><br><span class="line">21</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">advect</span><span class="params">(<span class="type">int</span> b, vector&lt;<span class="type">double</span>&gt;&amp; d, <span class="type">const</span> vector&lt;<span class="type">double</span>&gt;&amp; d0,</span></span></span><br><span class="line"><span class="params"><span class="function">                   <span class="type">const</span> vector&lt;<span class="type">double</span>&gt;&amp; uu, <span class="type">const</span> vector&lt;<span class="type">double</span>&gt;&amp; vv)</span> </span>&#123;</span><br><span class="line">    <span class="type">double</span> dt0 = dt * N;</span><br><span class="line">    <span class="keyword">for</span> (<span class="type">int</span> i = <span class="number">1</span>; i &lt;= N; i++)</span><br><span class="line">        <span class="keyword">for</span> (<span class="type">int</span> j = <span class="number">1</span>; j &lt;= N; j++) &#123;</span><br><span class="line">            <span class="type">double</span> x = i - dt0 * uu[<span class="built_in">IX</span>(i, j)];   <span class="comment">// 逆速度回溯</span></span><br><span class="line">            <span class="type">double</span> y = j - dt0 * vv[<span class="built_in">IX</span>(i, j)];</span><br><span class="line">            <span class="keyword">if</span> (x &lt; <span class="number">0.5</span>) x = <span class="number">0.5</span>;                 <span class="comment">// 钳制防止越界</span></span><br><span class="line">            <span class="keyword">if</span> (x &gt; N + <span class="number">0.5</span>) x = N + <span class="number">0.5</span>;</span><br><span class="line">            <span class="keyword">if</span> (y &lt; <span class="number">0.5</span>) y = <span class="number">0.5</span>;</span><br><span class="line">            <span class="keyword">if</span> (y &gt; N + <span class="number">0.5</span>) y = N + <span class="number">0.5</span>;</span><br><span class="line">            <span class="type">int</span> i0 = (<span class="type">int</span>)x, i1 = i0 + <span class="number">1</span>;</span><br><span class="line">            <span class="type">int</span> j0 = (<span class="type">int</span>)y, j1 = j0 + <span class="number">1</span>;</span><br><span class="line">            <span class="type">double</span> s1 = x - i0, s0 = <span class="number">1</span> - s1;</span><br><span class="line">            <span class="type">double</span> t1 = y - j0, t0 = <span class="number">1</span> - t1;</span><br><span class="line">            <span class="comment">// 双线性插值</span></span><br><span class="line">            d[<span class="built_in">IX</span>(i, j)] = s0*(t0*d0[<span class="built_in">IX</span>(i0,j0)] + t1*d0[<span class="built_in">IX</span>(i0,j1)])</span><br><span class="line">                        + s1*(t0*d0[<span class="built_in">IX</span>(i1,j0)] + t1*d0[<span class="built_in">IX</span>(i1,j1)]);</span><br><span class="line">        &#125;</span><br><span class="line">    <span class="built_in">setBoundary</span>(b, d);</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p><strong>回溯坐标</strong>：<code>x = i - dt0·uu(i,j)</code> 是核心。<code>dt0 = dt·N</code> 把”格子单位”和”物理单位”统一起来（因为速度场是归一化的，1 个格子 &#x3D; 1&#x2F;N 物理单位）。</p>
+<p><strong>边界钳制</strong>：<code>x</code> 被钳到 <code>[0.5, N+0.5]</code>，确保回溯坐标不会越界。</p>
+<p><strong>双线性插值</strong>：<code>s0/s1</code> 是 x 方向权重，<code>t0/t1</code> 是 y 方向权重。四个顶点 <code>(i0,j0),(i1,j0),(i0,j1),(i1,j1)</code> 加权求和，得到回溯点的值。</p>
+<blockquote>
+<p><strong>为什么这能保证稳定？</strong> 双线性插值的输出是四个顶点值的<strong>凸组合</strong>（权重非负且和为 1），所以结果必然落在 <code>[min, max]</code> 区间内。无论 <code>dt·u</code> 有多大，回溯坐标被钳制在合法范围内，插值结果就是有界的。<strong>这就是”无条件稳定”的数学本质。</strong></p>
+</blockquote>
+<h3 id="4-6-旋度约束（vorticityConfinement）"><a href="#4-6-旋度约束（vorticityConfinement）" class="headerlink" title="4.6 旋度约束（vorticityConfinement）"></a>4.6 旋度约束（vorticityConfinement）</h3><figure class="highlight cpp"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br><span class="line">11</span><br><span class="line">12</span><br><span class="line">13</span><br><span class="line">14</span><br><span class="line">15</span><br><span class="line">16</span><br><span class="line">17</span><br></pre></td><td class="code"><pre><span class="line"><span class="function"><span class="type">static</span> <span class="type">void</span> <span class="title">vorticityConfinement</span><span class="params">(vector&lt;<span class="type">double</span>&gt;&amp; u, vector&lt;<span class="type">double</span>&gt;&amp; v)</span> </span>&#123;</span><br><span class="line">    <span class="function">vector&lt;<span class="type">double</span>&gt; <span class="title">curl</span><span class="params">((N + <span class="number">2</span>) * (N + <span class="number">2</span>), <span class="number">0.0</span>)</span></span>;</span><br><span class="line">    <span class="comment">// ① 计算旋度 ω = ∇×u（2D 里是个标量）</span></span><br><span class="line">    <span class="keyword">for</span> (...) curl[<span class="built_in">IX</span>(i,j)] = <span class="number">0.5</span>*(v[<span class="built_in">IX</span>(i<span class="number">+1</span>,j)] - v[<span class="built_in">IX</span>(i<span class="number">-1</span>,j)]</span><br><span class="line">                                 - u[<span class="built_in">IX</span>(i,j<span class="number">+1</span>)] + u[<span class="built_in">IX</span>(i,j<span class="number">-1</span>)]) / N;</span><br><span class="line"></span><br><span class="line">    <span class="comment">// ② 旋度梯度方向 N = ∇|ω| / |∇|ω||</span></span><br><span class="line">    <span class="keyword">for</span> (...) &#123;</span><br><span class="line">        <span class="type">double</span> dcdx = <span class="number">0.5</span>*(<span class="built_in">fabs</span>(curl[<span class="built_in">IX</span>(i<span class="number">+1</span>,j)]) - <span class="built_in">fabs</span>(curl[<span class="built_in">IX</span>(i<span class="number">-1</span>,j)]));</span><br><span class="line">        <span class="type">double</span> dcdy = <span class="number">0.5</span>*(<span class="built_in">fabs</span>(curl[<span class="built_in">IX</span>(i,j<span class="number">+1</span>)]) - <span class="built_in">fabs</span>(curl[<span class="built_in">IX</span>(i,j<span class="number">-1</span>)]));</span><br><span class="line">        <span class="type">double</span> len = <span class="built_in">hypot</span>(dcdx, dcdy) + <span class="number">1e-9</span>;</span><br><span class="line">        dcdx /= len; dcdy /= len;</span><br><span class="line">        <span class="comment">// ③ 施加力 F = ε·(N × ω)，2D 里 N×ω = (N.y·ω, -N.x·ω)</span></span><br><span class="line">        u[<span class="built_in">IX</span>(i,j)] += dt * curlStrength *  dcdy * curl[<span class="built_in">IX</span>(i,j)];</span><br><span class="line">        v[<span class="built_in">IX</span>(i,j)] += dt * curlStrength * -dcdx * curl[<span class="built_in">IX</span>(i,j)];</span><br><span class="line">    &#125;</span><br><span class="line">&#125;</span><br></pre></td></tr></table></figure>
+
+<p>在 2D 里，旋度 <code>ω = ∂v/∂x - ∂u/∂y</code> 退化为一个<strong>标量</strong>（只有垂直于平面的分量有意义）。<code>N × ω</code> 这个叉积在 2D 里化简成 <code>(N.y·ω, -N.x·ω)</code>，这就是最后两行代码的由来。<code>+1e-9</code> 是防止除零的保险。</p>
+<p><code>curlStrength = 0.15</code> 是一个经验值：太大则注入过多能量导致虚假涡旋，太小则涡旋仍会被耗散。这个参数没有”正确值”，只能靠调试收敛效果。</p>
+<hr>
+<h2 id="⑤-踩坑实录"><a href="#⑤-踩坑实录" class="headerlink" title="⑤ 踩坑实录"></a>⑤ 踩坑实录</h2><h3 id="Bug-1：质量爆炸到-7×10²⁰（最关键的一个坑）"><a href="#Bug-1：质量爆炸到-7×10²⁰（最关键的一个坑）" class="headerlink" title="Bug 1：质量爆炸到 7×10²⁰（最关键的一个坑）"></a>Bug 1：质量爆炸到 7×10²⁰（最关键的一个坑）</h3><ul>
+<li><strong>症状</strong>：运行后终端打印 <code>Final mass: 7.7e20</code>，质量比初始值大了 20 个数量级。</li>
+<li><strong>错误假设</strong>：以为 <code>densSrc</code>（源数组）可以像 <code>densPrev</code> 一样持续存在，每帧往里 <code>addPuff</code> 累加就行。</li>
+<li><strong>真实原因</strong>：<code>addSource</code> 做的是 <code>dens += dt·densSrc</code>，但 <code>densSrc</code> 从来没有被清零。于是每一帧，<code>densSrc</code> 里累积了<strong>从第 0 帧到现在所有注入的烟</strong>，而 <code>addSource</code> 每帧都把这一整坨历史烟重新加一遍，质量呈指数爆炸。</li>
+<li><strong>修复方式</strong>：在 <code>densStep</code> 里，<code>addSource</code> 之后立即 <code>fill(densSrc, 0)</code>。核心认知：<strong>源是一次性注入，用完即弃</strong>。</li>
+</ul>
+<h3 id="Bug-2：质量持续增长，以为没修好"><a href="#Bug-2：质量持续增长，以为没修好" class="headerlink" title="Bug 2：质量持续增长，以为没修好"></a>Bug 2：质量持续增长，以为没修好</h3><ul>
+<li><strong>症状</strong>：清零 <code>densSrc</code> 后，质量仍从 9 涨到 2074（226 倍），一度以为还有 bug。</li>
+<li><strong>错误假设</strong>：以为”质量守恒”意味着从头到尾质量不变。</li>
+<li><strong>真实原因</strong>：前 250 步有<strong>持续的源注入</strong>（烟雾源 + 上升气流），这 250 步里质量本来就该线性增长。真正的守恒应该看<strong>源停止之后</strong>（第 250 步以后）质量是否保持不变。</li>
+<li><strong>修复方式</strong>：改变验证指标——不对比”初值 vs 终值”，而是对比”源关闭时 vs 终值”。结果 <code>final/at-source-off = 0.9211</code>，7.9% 的耗散完全来自半拉格朗日插值的数值扩散，符合理论预期。</li>
+</ul>
+<h3 id="Bug-3：vPrev-作为速度源没有独立管理"><a href="#Bug-3：vPrev-作为速度源没有独立管理" class="headerlink" title="Bug 3：vPrev 作为速度源没有独立管理"></a>Bug 3：<code>vPrev</code> 作为速度源没有独立管理</h3><ul>
+<li><strong>症状</strong>：<code>addJet</code> 往 <code>vPrev</code> 里注入上升气流，但 <code>vPrev</code> 同时是平流的”上一时刻”数组。</li>
+<li><strong>错误假设</strong>：以为速度源可以和密度源对称处理（都用专门的 Src 数组）。</li>
+<li><strong>真实原因</strong>：实际上这是因为 <code>velStep</code> 里的 <code>swap</code> 顺序让 <code>vPrev</code> 在”源”和”旧状态”之间反复切换，逻辑上是对的（Stam 原版就是这么写的），但一开始没理解 <code>swap</code> 的语义，误以为要单独开一个 <code>vSrc</code>。</li>
+<li><strong>修复方式</strong>：没有真正改代码，而是<strong>吃透了 <code>swap</code> 的角色</strong>——最终确认 <code>vPrev</code> 的双重身份是设计本意，不是 bug。这提醒：不要急着改，先搞清楚数据流。</li>
+</ul>
+<h3 id="Bug-4：未使用变量警告"><a href="#Bug-4：未使用变量警告" class="headerlink" title="Bug 4：未使用变量警告"></a>Bug 4：未使用变量警告</h3><ul>
+<li><strong>症状</strong>：编译时 <code>unused variable &#39;c&#39;</code> 警告。</li>
+<li><strong>真实原因</strong>：重构 <code>writePPM</code> 的烟雾上色逻辑时，留了一行 <code>unsigned char c = ...</code> 但后续代码改用直接写 RGB，<code>c</code> 变成死代码。</li>
+<li><strong>修复方式</strong>：删除无用变量。目标永远是 <code>-Wall -Wextra</code> 下 <strong>0 warning</strong>。</li>
+</ul>
+<hr>
+<h2 id="⑥-效果验证与数据"><a href="#⑥-效果验证与数据" class="headerlink" title="⑥ 效果验证与数据"></a>⑥ 效果验证与数据</h2><h3 id="6-1-量化验证报告（程序自动输出）"><a href="#6-1-量化验证报告（程序自动输出）" class="headerlink" title="6.1 量化验证报告（程序自动输出）"></a>6.1 量化验证报告（程序自动输出）</h3><p>运行 <code>./output</code> 后，程序自动打印：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br><span class="line">6</span><br><span class="line">7</span><br><span class="line">8</span><br><span class="line">9</span><br><span class="line">10</span><br></pre></td><td class="code"><pre><span class="line">=== Stable Fluids Quantitative Report ===</span><br><span class="line">Grid: 96 x 96, steps: 900, dt=0.050</span><br><span class="line">Initial mass (step 0):      9.1676</span><br><span class="line">Mass at source-off (250):   2251.7493</span><br><span class="line">Final mass (step 899):      2074.1613</span><br><span class="line">Mass conservation after source-off: final/at-source-off = 0.9211</span><br><span class="line">Max velocity magnitude:     0.7909 (units/frame)</span><br><span class="line">Max divergence (any cell):  6.5061e-04</span><br><span class="line">Mean max-divergence:        1.8729e-04</span><br><span class="line">==&gt; RESULT: PASS</span><br></pre></td></tr></table></figure>
+
+<p>逐项解读：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>数值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>质量守恒（源关闭后）</td>
+<td>0.9211</td>
+<td>650 步仅损失 7.9%，来自半拉格朗日数值耗散，符合理论</td>
+</tr>
+<tr>
+<td>最大散度</td>
+<td>6.5e-4</td>
+<td>接近 0，压力投影正确实现了不可压缩约束</td>
+</tr>
+<tr>
+<td>平均最大散度</td>
+<td>1.87e-4</td>
+<td>更说明整体无散，不是个别点的偶然</td>
+</tr>
+<tr>
+<td>最大速度</td>
+<td>0.79 单位&#x2F;帧</td>
+<td>远低于 CFL 失稳阈值，求解器健康</td>
+</tr>
+</tbody></table>
+<h3 id="6-2-像素采样验证（不用眼睛）"><a href="#6-2-像素采样验证（不用眼睛）" class="headerlink" title="6.2 像素采样验证（不用眼睛）"></a>6.2 像素采样验证（不用眼睛）</h3><p>用 PIL 对 10 帧快照做了像素统计：</p>
+<figure class="highlight plaintext"><table><tr><td class="gutter"><pre><span class="line">1</span><br><span class="line">2</span><br><span class="line">3</span><br><span class="line">4</span><br><span class="line">5</span><br></pre></td><td class="code"><pre><span class="line">fluid_0000.ppm: 均值= 5.1   标准差=35.0  非零像素比例=0.022</span><br><span class="line">fluid_0060.ppm: 均值=44.8   标准差=74.4  非零像素比例=0.320</span><br><span class="line">fluid_0120.ppm: 均值=74.9   标准差=83.3  非零像素比例=0.514</span><br><span class="line">fluid_0270.ppm: 均值=101.8  标准差=56.1  非零像素比例=0.908</span><br><span class="line">fluid_0899.ppm: 均值=197.0  标准差=24.8  非零像素比例=1.000</span><br></pre></td></tr></table></figure>
+
+<p>关键趋势：</p>
+<ul>
+<li><strong>非零像素比例</strong>从 0.022（一小撮烟）单调增长到 1.000（充满整个域）——这是<strong>平流扩散</strong>的直接证据：烟确实在”搬运”和”铺开”。</li>
+<li><strong>标准差</strong>在 step 120 达到峰值 83.3，然后下降——说明早期的烟柱边界分明（高对比，有结构），后期散开变均匀（低对比）。这正是物理上烟雾消散的过程。</li>
+<li><strong>首帧均值 5.1</strong>（接近全黑，只有源头一点烟），<strong>末帧 197</strong>（烟充满全场偏白），亮度单调上升。</li>
+</ul>
+<h3 id="6-3-视觉时序（附图为证）"><a href="#6-3-视觉时序（附图为证）" class="headerlink" title="6.3 视觉时序（附图为证）"></a>6.3 视觉时序（附图为证）</h3><p><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/fluid_0060.png" alt="烟雾时序 1"></p>
+<p><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/fluid_0120.png" alt="烟雾时序 2"></p>
+<p><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/fluid_0270.png" alt="烟雾时序 3"></p>
+<p><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/fluid_0899.png" alt="烟雾时序 4"></p>
+<p>从时序图可以清楚看到：底部注入的烟雾在上升气流和旋度约束的共同作用下，先形成上升的烟柱，然后弯曲、卷成涡旋，最后扩散弥散。</p>
+<hr>
+<h2 id="⑦-总结与延伸"><a href="#⑦-总结与延伸" class="headerlink" title="⑦ 总结与延伸"></a>⑦ 总结与延伸</h2><h3 id="7-1-技术局限性"><a href="#7-1-技术局限性" class="headerlink" title="7.1 技术局限性"></a>7.1 技术局限性</h3><p>Stable Fluids 虽然优雅，但绝非完美，它的主要局限有：</p>
+<ul>
+<li><strong>数值耗散</strong>：半拉格朗日平流本质上是”插值”，每次平流都会抹掉一点高频细节。这也是为什么烟雾后期会”变糊”、涡旋会消散。旋度约束只是”打补丁”，治标不治本。工业界后来用 <strong>更高阶的平流（如 MacCormack 方法、BFECC）</strong> 来对冲这个问题。</li>
+<li><strong>不可压缩性是近似的</strong>：压力投影用 20 次 Jacobi 迭代近似求解 Poisson 方程，得到的只是”接近无散”，不是严格无散（我的测量显示散度在 1e-4 量级，已经很好，但不是零）。要更精确，可以用多重网格（multigrid）或共轭梯度。</li>
+<li><strong>2D 局限</strong>：本文是 2D 实现。真正的烟雾是 3D 的，需要把网格、散度、旋度都推广到三维，计算量是立方的，实时性会急剧下降。</li>
+<li><strong>固定网格</strong>：欧拉网格的精度受分辨率限制，烟雾细节取决于网格粗细。这也是为什么工业界往往在烟雾上再叠加粒子（hybrid FLIP）来补充细节。</li>
+</ul>
+<h3 id="7-2-可以继续优化的方向"><a href="#7-2-可以继续优化的方向" class="headerlink" title="7.2 可以继续优化的方向"></a>7.2 可以继续优化的方向</h3><ul>
+<li><strong>MacCormack 平流</strong>：对半拉格朗日做一次”预测-校正”，能显著减少数值耗散，是当今体积流体的事实标准。</li>
+<li><strong>三线性插值 + 3D 网格</strong>：把本文 96×96 推广到 64×64×64 或 96×96×96，得到真正的 3D 烟雾柱。</li>
+<li><strong>GPU 并行化</strong>：每个格子的更新都独立，天然适合 CUDA &#x2F; compute shader。这正是 Houdini Pyro 和游戏引擎的做法。</li>
+<li><strong>自适应步长与多重网格</strong>：用 multigrid 解 Poisson 方程，可把压力投影从 O(迭代×N²) 降到接近 O(N²)。</li>
+<li><strong>与粒子法融合（FLIP）</strong>：用欧拉网格保证不可压缩性，用拉格朗日粒子保证平流无耗散——这是电影级流体（Houdini FLIP）的路线。</li>
+</ul>
+<h3 id="7-3-与本系列的关联"><a href="#7-3-与本系列的关联" class="headerlink" title="7.3 与本系列的关联"></a>7.3 与本系列的关联</h3><p>这篇是流体模拟的第三篇。回顾一下这一路走来：</p>
+<ul>
+<li><strong>03-09 &#x2F; 04-09：SPH（光滑粒子流体动力学）</strong>——拉格朗日视角，粒子法。理解了”用粒子云逼近连续介质”的思想。</li>
+<li><strong>今天：Stable Fluids</strong>——欧拉视角，网格法。理解了”半拉格朗日平流 + 压力投影”这套欧拉流体的核心骨架。</li>
+</ul>
+<p>两篇合起来，正好覆盖了流体模拟的两条主线。如果你对这个话题感兴趣，下一步可以去挑战 <strong>FLIP&#x2F;PIC</strong>（把两条线融合起来），那正是从”图形学玩具”通往”电影级特效”的桥梁。</p>
+<p><strong>日拱一卒，功不唐捐。</strong> 明天见。</p>
+<hr>
+<p><em>代码仓库：<a target="_blank" rel="noopener" href="https://github.com/chiuhoukazusa/daily-coding-practice/tree/main/2026-12-06-stable-fluids">https://github.com/chiuhoukazusa/daily-coding-practice/tree/main/2026-12-06-stable-fluids</a></em></p>
+</article><div class="post-copyright"><div class="post-copyright__author"><span class="post-copyright-meta"><i class="fas fa-circle-user fa-fw"></i>文章作者: </span><span class="post-copyright-info"><a href="https://chiuhoukazusa.github.io">Chiuhou</a></span></div><div class="post-copyright__type"><span class="post-copyright-meta"><i class="fas fa-square-arrow-up-right fa-fw"></i>文章链接: </span><span class="post-copyright-info"><a href="https://chiuhoukazusa.github.io/2026/12/06/daily-coding-stable-fluids-2026-12-06/">https://chiuhoukazusa.github.io/2026/12/06/daily-coding-stable-fluids-2026-12-06/</a></span></div><div class="post-copyright__notice"><span class="post-copyright-meta"><i class="fas fa-circle-exclamation fa-fw"></i>版权声明: </span><span class="post-copyright-info">本博客所有文章除特别声明外，均采用 <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank">CC BY-NC-SA 4.0</a> 许可协议。转载请注明来源 <a href="https://chiuhoukazusa.github.io" target="_blank">Chiuhou 技术博客</a>！</span></div></div><div class="tag_share"><div class="post-meta__tag-list"><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/C/">C++</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E5%9B%BE%E5%BD%A2%E5%AD%A6/">图形学</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E6%AF%8F%E6%97%A5%E4%B8%80%E7%BB%83/">每日一练</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E7%89%A9%E7%90%86%E6%A8%A1%E6%8B%9F/">物理模拟</a><a class="post-meta__tags" href="/chiuhou-tech-blog/tags/%E6%B5%81%E4%BD%93/">流体</a></div><div class="post-share"><div class="social-share" data-image="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png" data-sites="facebook,x,wechat,weibo,qq"></div><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/css/share.min.css" media="print" onload="this.media='all'"><script src="https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.6/sharejs/dist/js/social-share.min.js" defer></script></div></div><nav class="pagination-post" id="pagination"><a class="pagination-related full-width" href="/chiuhou-tech-blog/2026/12/05/daily-coding-gouraud-shading-2026-12-05/" title="每日编程实践: Gouraud 着色 (逐顶点插值光照)"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png" onerror="onerror=null;src='/chiuhou-tech-blog/images/404.jpg'" alt="cover of next post"><div class="info text-right"><div class="info-1"><div class="info-item-1">下一篇</div><div class="info-item-2">每日编程实践: Gouraud 着色 (逐顶点插值光照)</div></div><div class="info-2"><div class="info-item-1">Gouraud 着色 (逐顶点插值光照)日拱一卒，功不唐捐。 这是每日编程实践系列的新一篇，今天的主角是Gouraud 着色（Gouraud Shading）——一个诞生于 1971 年、至今仍活在几乎每一个渲染管线里的”元老级”着色技术。 如果你玩过任何一款 3D 游戏，或者用过任何一个 3D 建模软件，你看到的每一个平滑表面、每一片渐变的高光、每一处柔和的明暗过渡，背后几乎都站着两个名字：Henri Gouraud 和 Bui Tuong Phong。前者在 1971 年提出了”逐顶点计算颜色、三角形内部插值”的方案（就是你今天看到的 Gouraud 着色），后者在 1975 年提出了”逐像素计算法线、逐像素计算光照”的方案（Phong 着色）。这两个方案至今仍是渲染教学的起点，也是理解”着色频率”这一核心概念的最佳切口。 今天我不会去谈太多玄乎的理论，而是要从零写一个软件光栅化器，在一个低多边形球体上同时实现 Flat（逐面常量） 和 Gouraud（逐顶点插值） 两种着色，然后用纯数值手段（而不是人眼盯着图看）证明 Gouraud 确实比 Flat 更平滑。这一篇的重点，...</div></div></div></a></nav><div class="relatedPosts"><div class="headline"><i class="fas fa-thumbs-up fa-fw"></i><span>相关推荐</span></div><div class="relatedPosts-list"><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/08/daily-coding-particle-system-2026-04-08/" title="每日编程实践: Particle System Simulation — 烟花粒子系统"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-08-Particle-System-Simulation/particle_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-08</div><div class="info-item-2">每日编程实践: Particle System Simulation — 烟花粒子系统</div></div><div class="info-2"><div class="info-item-1">每日编程实践 Day 50: Particle System Simulation — 烟花粒子系统渲染① 背景与动机烟花爆炸是最直观的粒子系统应用场景之一。游戏、电影 VFX、实时渲染引擎，几乎所有需要表现爆炸、烟雾、火焰、魔法特效的场景，底层都是粒子系统。 没有粒子系统时的痛点： 若要在屏幕上呈现”烟花爆炸”的视觉效果，最朴素的做法是手动绘制一张预先制作的精灵图（Sprite），或者播放一段预渲染的视频。这样的问题是：  缺乏真实感——爆炸的每次形态都一样，玩家立刻能识别出”假感” 无法与场景交互——粒子无法受到风场、重力场、碰撞体影响 资源占用大——视频帧序列的存储成本远高于运行时模拟 参数化调整困难——改一个颜色就要重新制作素材  粒子系统通过”定义少量参数 + 运行时物理模拟”的方式，用极低的存储成本换来高度多样化的视觉输出。 工业界实际使用场景：  Unreal Engine Niagara：UE5 的粒子系统，支持 GPU 粒子（百万量级），用于烟雾、火焰、魔法特效 Unity VFX Graph：基于 GPU Compute Shader，支持复杂的力场和碰撞 影...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/03/08/daily-coding-cloth-simulation-2026-03-08/" title="每日编程实践: Cloth Simulation 布料模拟"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/03/03-08-cloth-simulation/cloth_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-03-08</div><div class="info-item-2">每日编程实践: Cloth Simulation 布料模拟</div></div><div class="info-2"><div class="info-item-1">Cloth Simulation — 布料模拟一件衬衫被风吹起的样子，一块丝绸落在桌面上的纹理，游戏里的旗帜随风飘动——这些看似简单的视觉效果，背后隐藏着一个有趣的物理问题：如何用计算机模拟柔软的织物？ 今天实现了经典的质点弹簧布料模拟，这是游戏引擎和影视特效中处理布料最常见的基础方案。  最终效果主渲染图（含风力的最终状态） 红色布料从水平展开的初始状态，在重力拉扯下垂落，包裹住下方的球体，随后被侧风吹起一角。Phong 着色区分正面（深红）和背面（暗红），形成明显的布料折叠感。 物理演化序列（0 → 150 → 300 → 600 帧） 从左上到右下：布料从展开状态，逐渐在重力作用下垂落，绕过球体弯曲，最终稳定在平衡态。  第一章：为什么布料模拟难？布料的本质是大量纤维交织的网。真正从纤维层面模拟是不现实的——一件 T 恤大概有几十亿根纤维。 工程上的解法是离散化：把布料简化成有限个质点，再用弹簧连接它们，让弹簧产生的弹力近似真实布料的弹性。这就是 Mass-Spring System（质点弹簧系统）。 直觉模型：想象一个渔网。每个网结是一个质点（有质量，能运动），绳子是弹簧...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/05/15/daily-coding-fft-ocean-2026-05-15/" title="每日编程实践: FFT Ocean Surface Renderer"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/05/05-15-fft-ocean/fft_ocean_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-05-15</div><div class="info-item-2">每日编程实践: FFT Ocean Surface Renderer</div></div><div class="info-2"><div class="info-item-1">FFT Ocean Surface Renderer — 基于频谱的物理海洋渲染 从 Phillips 频谱到 Cooley-Tukey FFT，完整推导海洋表面高度场生成的数学基础，实现实时级别的真实感海洋渲染。   ① 背景与动机海洋渲染的难题游戏和电影中的海洋是最难渲染的场景之一。一个真实的海洋有以下特性：  多尺度叠加：从几毫米的涟漪到几十米的涌浪同时存在 各向异性：沿风向的波浪比垂直风向更强 随机性：每处水面都不同，但整体统计特性满足特定分布 时变性：波形随时间连续演化，不能每帧重新生成随机数  如果用朴素的方法——叠加几十个 Gerstner 波——会发现无论叠多少个，视觉上都缺少真实感，因为真实海洋是无数个随机相位波的叠加，不是少数确定波的叠加。 工业界方案：FFT 海洋Tessendorf (2001) 在 SIGGRAPH 上发表的 “Simulating Ocean Water” 开创了基于频谱的海洋模拟方法，至今仍是游戏引擎的标准方案：  《God of War》：基于 Tessendorf 方法 + 多层 tiling 消除重复感 《Sea of Thie...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/11/daily-coding-pbd-softbody-2026-04-11/" title="每日编程实践: PBD Soft Body Deformation"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-11-pbd-softbody/pbd_softbody_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-11</div><div class="info-item-2">每日编程实践: PBD Soft Body Deformation</div></div><div class="info-2"><div class="info-item-1">每日编程实践 Day 54：PBD Soft Body Deformation 今日主题：Position-Based Dynamics（PBD）软体形变仿真，结合 SDF 地面碰撞检测，用软光栅化渲染约束拉伸状态的多帧可视化。    ① 背景与动机软体模拟：游戏与影视的”肉感”来源如果你玩过《对马岛之魂》中随风摆动的草叶、《荒野大镖客2》中马鞍皮具的弹性变形、或者《控制》中爆炸飞散的碎纸——那些”有质感”的物体，背后几乎都有软体模拟的影子。 软体与刚体的根本区别在于：刚体内部距离约束无法被破坏，而软体的内部结构可以弹性形变。形变带来了更丰富的视觉效果，也带来了更复杂的模拟挑战。 传统方法的痛点在 PBD 出现之前，游戏引擎中主流的软体模拟方案是**弹簧-质点（Spring-Mass）**系统：  每对相邻粒子之间放置弹簧，用胡克定律计算弹力 弹力作用到粒子上，通过数值积分（通常是 Verlet 或 Euler）推进状态  这个方案听起来简单，但有个致命问题：数值不稳定性。 弹簧刚度越高（越硬），弹力梯度越陡，时间步长要越小才能稳定。游戏里如果软体很”硬”（比如皮甲），弹簧参数调...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/09/daily-coding-sph-fluid-2026-04-09/" title="每日编程实践: SPH 流体模拟 (Dam-Break)"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-09-sph-fluid/sph_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-09</div><div class="info-item-2">每日编程实践: SPH 流体模拟 (Dam-Break)</div></div><div class="info-2"><div class="info-item-1">SPH 流体模拟：从 Navier-Stokes 到粒子汤今天实现 Smoothed Particle Hydrodynamics（光滑粒子流体动力学，SPH），用经典的 dam-break（溃坝）场景验证：一团液体从容器一侧坍塌，在重力作用下沿底部扩散。 输出图像是 1200×200 的六帧连拍，展示流体从初始静止块到完全扩散稳定的全过程：  颜色编码速度：蓝色 &#x3D; 静止，青绿 &#x3D; 中速，黄红 &#x3D; 高速。帧 0 全蓝（初始静止），帧 2 出现大量红黄（流体坍塌峰速），帧 5 回归蓝色（流体沉降稳定）。  ① 背景与动机流体模拟的两大门派实时&#x2F;离线渲染引擎里，流体模拟主要分两种方法： 欧拉法（Eulerian）：固定空间网格，追踪格点上的速度&#x2F;密度&#x2F;压力。代表算法是 Navier-Stokes 有限差分&#x2F;有限体积法。优点：格点插值高效，适合大规模流场；缺点：边界跟踪麻烦（需要 Level Set 或 VOF），粒子细节难以保留。 拉格朗日法（Lagrangian）：粒子随流体运动，每个粒子携带自己的物理量。代表...</div></div></div></a><a class="pagination-related" href="/chiuhou-tech-blog/2026/04/15/daily-coding-cloth-simulation-mass-spring-2026-04-15/" title="每日编程实践: Cloth Simulation Mass-Spring System — 从物理方程到布料在风中飘舞"><img class="cover" src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/04/04-15-Cloth-Simulation-Mass-Spring/cloth_output.png" alt="cover"><div class="info text-center"><div class="info-1"><div class="info-item-1"><i class="far fa-calendar-alt fa-fw"></i> 2026-04-15</div><div class="info-item-2">每日编程实践: Cloth Simulation Mass-Spring System — 从物理方程到布料在风中飘舞</div></div><div class="info-2"><div class="info-item-1">一、背景与动机布料模拟（Cloth Simulation）是游戏与影视特效中几乎无处不在的技术——角色的披风、旗帜在风中飘扬、桌布、蜘蛛网的颤动……这些细节极大地提升了场景的真实感。如果没有布料模拟，游戏中的角色往往穿着”石头衣服”，衣物形状固定不变，看起来极不自然。 早期的游戏（PS2 时代之前）几乎无法实时模拟布料，布料只是静态网格或预录制的骨骼动画。随着 GPU 计算能力提升和算法改进，实时布料模拟在 2000 年代中期开始普及。《半条命 2》（2004）中的物理系统让布料（以及一切刚体）的交互成为了一大卖点。而在现代引擎中（Unreal 的 Chaos Cloth、Unity 的 NvCloth），布料模拟已经是标配功能。 1.1 工业界实际使用场景游戏引擎：  Unreal Engine 5 的 Chaos Cloth 支持多层布料、自碰撞、风场，被用于《堡垒之夜》等 AAA 大作的角色服装 Unity 的 Skinned Cloth 组件可以和骨骼蒙皮结合，让布料随角色运动自然飘动  影视特效：  Autodesk Maya 的 nCloth 是影视制作的工业标准，用...</div></div></div></a></div></div></div><div class="aside-content" id="aside-content"><div class="card-widget card-info text-center"><div class="avatar-img"><img src="/chiuhou-tech-blog/images/Melina.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="avatar"/></div><div class="author-info-name">Chiuhou</div><div class="author-info-description">记录编程学习和项目实践，专注图形学、算法与工程实践</div><div class="site-data"><a href="/chiuhou-tech-blog/archives/"><div class="headline">文章</div><div class="length-num">216</div></a><a href="/chiuhou-tech-blog/tags/"><div class="headline">标签</div><div class="length-num">222</div></a><a href="/chiuhou-tech-blog/categories/"><div class="headline">分类</div><div class="length-num">6</div></a></div><a id="card-info-btn" target="_blank" rel="noopener" href="https://github.com/xxxxxx"><i class="fab fa-github"></i><span>Follow Me</span></a></div><div class="card-widget card-announcement"><div class="item-headline"><i class="fas fa-bullhorn fa-shake"></i><span>公告</span></div><div class="announcement_content">This is my Blog</div></div><div class="sticky_layout"><div class="card-widget" id="card-toc"><div class="item-headline"><i class="fas fa-stream"></i><span>目录</span><span class="toc-percentage"></span></div><div class="toc-content"><ol class="toc"><li class="toc-item toc-level-1"><a class="toc-link" href="#Stable-Fluids-%E7%A8%B3%E5%AE%9A%E6%B5%81%E4%BD%93%E7%83%9F%E9%9B%BE%E6%A8%A1%E6%8B%9F%EF%BC%88%E6%AC%A7%E6%8B%89%E7%BD%91%E6%A0%BC-Navier-Stokes%EF%BC%89"><span class="toc-number">1.</span> <span class="toc-text">Stable Fluids 稳定流体烟雾模拟（欧拉网格 Navier-Stokes）</span></a><ol class="toc-child"><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A0-%E8%83%8C%E6%99%AF%E4%B8%8E%E5%8A%A8%E6%9C%BA"><span class="toc-number">1.1.</span> <span class="toc-text">① 背景与动机</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#1-1-%E4%B8%BA%E4%BB%80%E4%B9%88%E9%9C%80%E8%A6%81%E2%80%9D%E7%A8%B3%E5%AE%9A%E2%80%9D%E7%9A%84%E6%B5%81%E4%BD%93%E6%B1%82%E8%A7%A3%E5%99%A8%EF%BC%9F"><span class="toc-number">1.1.1.</span> <span class="toc-text">1.1 为什么需要”稳定”的流体求解器？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-2-%E6%B2%A1%E6%9C%89-Stable-Fluids-%E4%B9%8B%E5%89%8D%EF%BC%8C%E4%B8%96%E7%95%8C%E6%98%AF%E4%BB%80%E4%B9%88%E6%A0%B7%E7%9A%84%EF%BC%9F"><span class="toc-number">1.1.2.</span> <span class="toc-text">1.2 没有 Stable Fluids 之前，世界是什么样的？</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#1-3-Stam-%E7%9A%84%E8%B4%A1%E7%8C%AE"><span class="toc-number">1.1.3.</span> <span class="toc-text">1.3 Stam 的贡献</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A1-%E6%A0%B8%E5%BF%83%E5%8E%9F%E7%90%86"><span class="toc-number">1.2.</span> <span class="toc-text">② 核心原理</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#2-1-%E7%89%A9%E7%90%86%E9%87%8F%E7%9A%84%E5%90%AB%E4%B9%89"><span class="toc-number">1.2.1.</span> <span class="toc-text">2.1 物理量的含义</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-2-%E5%8A%A8%E9%87%8F%E6%96%B9%E7%A8%8B%EF%BC%9A%E4%B8%BA%E4%BB%80%E4%B9%88%E8%A6%81%E5%88%86%E8%A7%A3%E6%88%90%E5%9B%9B%E6%AD%A5"><span class="toc-number">1.2.2.</span> <span class="toc-text">2.2 动量方程：为什么要分解成四步</span></a><ol class="toc-child"><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%AD%A5%E9%AA%A4-A%EF%BC%9A%E5%8A%A0%E5%A4%96%E5%8A%9B%EF%BC%88Add-Force%EF%BC%89"><span class="toc-number">1.2.2.1.</span> <span class="toc-text">步骤 A：加外力（Add Force）</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%AD%A5%E9%AA%A4-B%EF%BC%9A%E7%B2%98%E6%80%A7%E6%89%A9%E6%95%A3%EF%BC%88Diffusion%EF%BC%89"><span class="toc-number">1.2.2.2.</span> <span class="toc-text">步骤 B：粘性扩散（Diffusion）</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%AD%A5%E9%AA%A4-C%EF%BC%9A%E5%8E%8B%E5%8A%9B%E6%8A%95%E5%BD%B1%EF%BC%88Projection%EF%BC%89%E2%80%94%E2%80%94-%E6%95%B4%E4%B8%AA%E7%AE%97%E6%B3%95%E7%9A%84%E7%81%B5%E9%AD%82"><span class="toc-number">1.2.2.3.</span> <span class="toc-text">步骤 C：压力投影（Projection）—— 整个算法的灵魂</span></a></li><li class="toc-item toc-level-4"><a class="toc-link" href="#%E6%AD%A5%E9%AA%A4-D%EF%BC%9A%E5%B9%B3%E6%B5%81%EF%BC%88Advection%EF%BC%89%E2%80%94%E2%80%94-%E5%8D%8A%E6%8B%89%E6%A0%BC%E6%9C%97%E6%97%A5%E7%9A%84%E9%AD%94%E5%8A%9B"><span class="toc-number">1.2.2.4.</span> <span class="toc-text">步骤 D：平流（Advection）—— 半拉格朗日的魔力</span></a></li></ol></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-3-%E6%97%8B%E5%BA%A6%E7%BA%A6%E6%9D%9F%EF%BC%88Vorticity-Confinement%EF%BC%89"><span class="toc-number">1.2.3.</span> <span class="toc-text">2.3 旋度约束（Vorticity Confinement）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#2-4-%E5%AF%86%E5%BA%A6%E5%9C%BA%EF%BC%9A%E8%A2%AB%E5%8A%A8%E6%A0%87%E9%87%8F%E7%9A%84%E5%B9%B3%E6%B5%81"><span class="toc-number">1.2.4.</span> <span class="toc-text">2.4 密度场：被动标量的平流</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A2-%E5%AE%9E%E7%8E%B0%E6%9E%B6%E6%9E%84"><span class="toc-number">1.3.</span> <span class="toc-text">③ 实现架构</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#3-1-%E6%95%B0%E6%8D%AE%E7%BB%93%E6%9E%84%E8%AE%BE%E8%AE%A1"><span class="toc-number">1.3.1.</span> <span class="toc-text">3.1 数据结构设计</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-2-%E6%95%B0%E6%8D%AE%E6%B5%81%E6%80%BB%E8%A7%88"><span class="toc-number">1.3.2.</span> <span class="toc-text">3.2 数据流总览</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-3-%E9%80%9F%E5%BA%A6%E5%9C%BA%E4%BA%94%E6%AD%A5%EF%BC%88velStep%EF%BC%89"><span class="toc-number">1.3.3.</span> <span class="toc-text">3.3 速度场五步（velStep）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#3-4-%E4%B8%BA%E4%BB%80%E4%B9%88-uPrev-vPrev-%E5%8F%8D%E5%A4%8D-swap%EF%BC%9F"><span class="toc-number">1.3.4.</span> <span class="toc-text">3.4 为什么 uPrev&#x2F;vPrev 反复 swap？</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A3-%E5%85%B3%E9%94%AE%E4%BB%A3%E7%A0%81%E8%A7%A3%E6%9E%90"><span class="toc-number">1.4.</span> <span class="toc-text">④ 关键代码解析</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#4-1-%E5%8A%A0%E6%BA%90%E4%B8%8E%E6%BA%90%E7%AE%A1%E7%90%86"><span class="toc-number">1.4.1.</span> <span class="toc-text">4.1 加源与源管理</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-2-%E8%BE%B9%E7%95%8C%E6%9D%A1%E4%BB%B6%EF%BC%88setBoundary%EF%BC%89"><span class="toc-number">1.4.2.</span> <span class="toc-text">4.2 边界条件（setBoundary）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-3-%E7%BA%BF%E6%80%A7%E6%B1%82%E8%A7%A3%EF%BC%88linSolve%EF%BC%89%E2%80%94%E2%80%94-Jacobi-%E8%BF%AD%E4%BB%A3"><span class="toc-number">1.4.3.</span> <span class="toc-text">4.3 线性求解（linSolve）—— Jacobi 迭代</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-4-%E6%8A%95%E5%BD%B1%EF%BC%88project%EF%BC%89%E2%80%94%E2%80%94-%E4%B8%8D%E5%8F%AF%E5%8E%8B%E7%BC%A9%E6%80%A7%E7%9A%84%E5%AE%9E%E7%8E%B0"><span class="toc-number">1.4.4.</span> <span class="toc-text">4.4 投影（project）—— 不可压缩性的实现</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-5-%E5%8D%8A%E6%8B%89%E6%A0%BC%E6%9C%97%E6%97%A5%E5%B9%B3%E6%B5%81%EF%BC%88advect%EF%BC%89"><span class="toc-number">1.4.5.</span> <span class="toc-text">4.5 半拉格朗日平流（advect）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#4-6-%E6%97%8B%E5%BA%A6%E7%BA%A6%E6%9D%9F%EF%BC%88vorticityConfinement%EF%BC%89"><span class="toc-number">1.4.6.</span> <span class="toc-text">4.6 旋度约束（vorticityConfinement）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A4-%E8%B8%A9%E5%9D%91%E5%AE%9E%E5%BD%95"><span class="toc-number">1.5.</span> <span class="toc-text">⑤ 踩坑实录</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#Bug-1%EF%BC%9A%E8%B4%A8%E9%87%8F%E7%88%86%E7%82%B8%E5%88%B0-7%C3%9710%C2%B2%E2%81%B0%EF%BC%88%E6%9C%80%E5%85%B3%E9%94%AE%E7%9A%84%E4%B8%80%E4%B8%AA%E5%9D%91%EF%BC%89"><span class="toc-number">1.5.1.</span> <span class="toc-text">Bug 1：质量爆炸到 7×10²⁰（最关键的一个坑）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Bug-2%EF%BC%9A%E8%B4%A8%E9%87%8F%E6%8C%81%E7%BB%AD%E5%A2%9E%E9%95%BF%EF%BC%8C%E4%BB%A5%E4%B8%BA%E6%B2%A1%E4%BF%AE%E5%A5%BD"><span class="toc-number">1.5.2.</span> <span class="toc-text">Bug 2：质量持续增长，以为没修好</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Bug-3%EF%BC%9AvPrev-%E4%BD%9C%E4%B8%BA%E9%80%9F%E5%BA%A6%E6%BA%90%E6%B2%A1%E6%9C%89%E7%8B%AC%E7%AB%8B%E7%AE%A1%E7%90%86"><span class="toc-number">1.5.3.</span> <span class="toc-text">Bug 3：vPrev 作为速度源没有独立管理</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#Bug-4%EF%BC%9A%E6%9C%AA%E4%BD%BF%E7%94%A8%E5%8F%98%E9%87%8F%E8%AD%A6%E5%91%8A"><span class="toc-number">1.5.4.</span> <span class="toc-text">Bug 4：未使用变量警告</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A5-%E6%95%88%E6%9E%9C%E9%AA%8C%E8%AF%81%E4%B8%8E%E6%95%B0%E6%8D%AE"><span class="toc-number">1.6.</span> <span class="toc-text">⑥ 效果验证与数据</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#6-1-%E9%87%8F%E5%8C%96%E9%AA%8C%E8%AF%81%E6%8A%A5%E5%91%8A%EF%BC%88%E7%A8%8B%E5%BA%8F%E8%87%AA%E5%8A%A8%E8%BE%93%E5%87%BA%EF%BC%89"><span class="toc-number">1.6.1.</span> <span class="toc-text">6.1 量化验证报告（程序自动输出）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-2-%E5%83%8F%E7%B4%A0%E9%87%87%E6%A0%B7%E9%AA%8C%E8%AF%81%EF%BC%88%E4%B8%8D%E7%94%A8%E7%9C%BC%E7%9D%9B%EF%BC%89"><span class="toc-number">1.6.2.</span> <span class="toc-text">6.2 像素采样验证（不用眼睛）</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#6-3-%E8%A7%86%E8%A7%89%E6%97%B6%E5%BA%8F%EF%BC%88%E9%99%84%E5%9B%BE%E4%B8%BA%E8%AF%81%EF%BC%89"><span class="toc-number">1.6.3.</span> <span class="toc-text">6.3 视觉时序（附图为证）</span></a></li></ol></li><li class="toc-item toc-level-2"><a class="toc-link" href="#%E2%91%A6-%E6%80%BB%E7%BB%93%E4%B8%8E%E5%BB%B6%E4%BC%B8"><span class="toc-number">1.7.</span> <span class="toc-text">⑦ 总结与延伸</span></a><ol class="toc-child"><li class="toc-item toc-level-3"><a class="toc-link" href="#7-1-%E6%8A%80%E6%9C%AF%E5%B1%80%E9%99%90%E6%80%A7"><span class="toc-number">1.7.1.</span> <span class="toc-text">7.1 技术局限性</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-2-%E5%8F%AF%E4%BB%A5%E7%BB%A7%E7%BB%AD%E4%BC%98%E5%8C%96%E7%9A%84%E6%96%B9%E5%90%91"><span class="toc-number">1.7.2.</span> <span class="toc-text">7.2 可以继续优化的方向</span></a></li><li class="toc-item toc-level-3"><a class="toc-link" href="#7-3-%E4%B8%8E%E6%9C%AC%E7%B3%BB%E5%88%97%E7%9A%84%E5%85%B3%E8%81%94"><span class="toc-number">1.7.3.</span> <span class="toc-text">7.3 与本系列的关联</span></a></li></ol></li></ol></li></ol></div></div><div class="card-widget card-recent-post"><div class="item-headline"><i class="fas fa-history"></i><span>最新文章</span></div><div class="aside-list"><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/12/06/daily-coding-stable-fluids-2026-12-06/" title="每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-06-stable-fluids/cover_montage.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/12/06/daily-coding-stable-fluids-2026-12-06/" title="每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)">每日编程实践: Stable Fluids 稳定流体烟雾模拟 (欧拉网格 Navier-Stokes)</a><time datetime="2026-12-05T22:10:00.000Z" title="发表于 2026-12-06 06:10:00">2026-12-06</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/12/05/daily-coding-gouraud-shading-2026-12-05/" title="每日编程实践: Gouraud 着色 (逐顶点插值光照)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-05-gouraud-shading/gouraud_output.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: Gouraud 着色 (逐顶点插值光照)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/12/05/daily-coding-gouraud-shading-2026-12-05/" title="每日编程实践: Gouraud 着色 (逐顶点插值光照)">每日编程实践: Gouraud 着色 (逐顶点插值光照)</a><time datetime="2026-12-04T22:10:00.000Z" title="发表于 2026-12-05 06:10:00">2026-12-05</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/12/04/daily-coding-poisson-disk-sampling-2026-12-04/" title="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/12/12-04-poisson-disk-sampling/poisson_disk_output.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/12/04/daily-coding-poisson-disk-sampling-2026-12-04/" title="每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)">每日编程实践: 泊松盘采样 (Bridson 算法与蓝噪声点集)</a><time datetime="2026-12-03T21:45:00.000Z" title="发表于 2026-12-04 05:45:00">2026-12-04</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/11/28/daily-coding-view-frustum-culling-2026-11-28/" title="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/11/11-27-ordered-dithering-bayer/cover.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/11/28/daily-coding-view-frustum-culling-2026-11-28/" title="每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)">每日编程实践: 视锥体剔除 (Gribb–Hartmann 平面提取 + AABB/球体判定)</a><time datetime="2026-11-27T22:15:00.000Z" title="发表于 2026-11-28 06:15:00">2026-11-28</time></div></div><div class="aside-list-item"><a class="thumbnail" href="/chiuhou-tech-blog/2026/11/27/daily-coding-ordered-dithering-bayer-2026-11-27/" title="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术"><img src="https://raw.githubusercontent.com/chiuhoukazusa/blog_img/main/2026/11/11-27-ordered-dithering-bayer/cover.png" onerror="this.onerror=null;this.src='/chiuhou-tech-blog/images/404.jpg'" alt="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术"/></a><div class="content"><a class="title" href="/chiuhou-tech-blog/2026/11/27/daily-coding-ordered-dithering-bayer-2026-11-27/" title="每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术">每日编程实践: 有序抖动 (Bayer 矩阵) 与半调技术</a><time datetime="2026-11-26T22:10:00.000Z" title="发表于 2026-11-27 06:10:00">2026-11-27</time></div></div></div></div></div></div></main><footer id="footer"><div class="footer-other"><div class="footer-copyright"><span class="copyright">&copy;&nbsp;2025 - 2026 By Chiuhou</span><span class="framework-info"><span>框架 </span><a target="_blank" rel="noopener" href="https://hexo.io">Hexo 8.1.1</a><span class="footer-separator">|</span><span>主题 </span><a target="_blank" rel="noopener" href="https://github.com/jerryc127/hexo-theme-butterfly">Butterfly 5.5.4</a></span></div></div></footer></div><div id="rightside"><div id="rightside-config-hide"><button id="readmode" type="button" title="阅读模式"><i class="fas fa-book-open"></i></button><button id="darkmode" type="button" title="日间和夜间模式切换"><i class="fas fa-adjust"></i></button><button id="hide-aside-btn" type="button" title="单栏和双栏切换"><i class="fas fa-arrows-alt-h"></i></button></div><div id="rightside-config-show"><button id="rightside-config" type="button" title="设置"><i class="fas fa-cog fa-spin"></i></button><button class="close" id="mobile-toc-button" type="button" title="目录"><i class="fas fa-list-ul"></i></button><button id="go-up" type="button" title="回到顶部"><span class="scroll-percent"></span><i class="fas fa-arrow-up"></i></button></div></div><div><script src="/chiuhou-tech-blog/js/utils.js?v=5.5.4"></script><script src="/chiuhou-tech-blog/js/main.js?v=5.5.4"></script><div class="js-pjax"></div><script async data-pjax src="//busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js"></script></div></body></html>
